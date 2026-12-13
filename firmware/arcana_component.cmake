@@ -41,6 +41,10 @@ set(ARCANA_REQUIRES driver esp_adc esp_lcd esp_timer esp_wifi esp_netif nvs_flas
 function(arcana_configure_component)
  target_compile_features(${COMPONENT_LIB} PUBLIC cxx_std_17)
  target_compile_options(${COMPONENT_LIB} PRIVATE -Wno-error=missing-field-initializers -Wno-error=misleading-indentation)
+ # Illustrated watch-face art (360x360 RGB565), generated at configure time.
+ include("${ARCANA_ROOT}/cmake/WatchfaceArt.cmake")
+ arcana_watchface_art(ARCANA_WATCHFACE_ART)
+ target_sources(${COMPONENT_LIB} PRIVATE "${ARCANA_WATCHFACE_ART}")
  # Give the LVGL component the embedded configuration, independently of desktop LVGL.
  idf_component_get_property(LVGL_LIB lvgl__lvgl COMPONENT_LIB)
  # Component Manager can materialize cached directories as Windows junctions.

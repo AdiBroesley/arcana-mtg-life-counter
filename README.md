@@ -1,8 +1,8 @@
 # Arcana / MTG Life Counter
 
-**Version 0.17.1** - Fixes queued wake input when Life Only and Wake Protection are enabled; includes configurable idle display and experimental Bluetooth LE multiplayer.
+**Version 0.17.4** refreshes the **Cinder & Hex** watch face with new violet-and-ember portraits on the knob and in the desktop Face Studio.
 
-Install [v0.17.1](https://github.com/michaelDengl/arcana-mtg-life-counter/releases/tag/v0.17.1) from the knob's **Update** button after checking for updates over Wi-Fi. Bluetooth remains experimental and has not yet been tested between physical knobs; Wi-Fi remains selectable for multiplayer and firmware updates.
+Install [v0.17.4](https://github.com/michaelDengl/arcana-mtg-life-counter/releases/tag/v0.17.4) from the knob's **Update** button after checking for updates over Wi-Fi. Bluetooth remains experimental. Wi-Fi remains selectable for multiplayer and firmware updates.
 
 A native Windows digital twin of a round 360 x 360 knob display, with the same LVGL interface running on the ESP32-S3 knob. The app supports Commander, Classic, Commander 2HG, Brawl and Limited, with in-memory matches and a touch/rotary interface.
 
@@ -31,7 +31,7 @@ Open **Gear > Display**. All five choices are saved independently of your match:
 | --- | --- | --- |
 | Brightness | Existing saved level | Normal display brightness, 0?100%. |
 | Dim After | 5 seconds | Encoder or +/- selects 1?300 seconds; 0 means Never. |
-| Life Only | OFF | On the own-life face, idle hides the artwork and shows only a centred life total on black, on all twelve faces. |
+| Life Only | OFF | On the own-life face, idle hides the artwork and shows only a centred life total on black. |
 | Wake Protection | OFF | OFF: the first touch or wheel turn wakes and acts immediately. ON: the first tap/initial wheel burst only wakes. Works even below 10% manual brightness. |
 | Idle Brightness | 10% | Idle backlight level, capped at the selected normal brightness. |
 
@@ -43,11 +43,15 @@ BLE supports up to nine connected guests plus the host; additional game seats ca
 
 ## Watch faces and saved display settings
 
-Open **Gear > Watch Face** during a match. Browse the three radial pages using **Next** and **Previous**, then tap a design to apply it. A check mark identifies the current choice; **Back** returns to settings. Selection preserves life, counters, Undo history and multiplayer state, and remains selected after restart and new games.
+Open **Gear > Watch Face** during a match. Browse the four radial pages using **Next** and **Previous**, then tap a design to apply it. A check mark identifies the current choice; **Back** returns to settings. Selection preserves life, counters, Undo history and multiplayer state, and remains selected after restart and new games.
 
-The twelve designs are **Original**, **Azure Comet**, **Copper Petal**, **Neon Circuit**, **Citrus Relay**, **Sunset Meridian**, **Verdant**, **Prism**, **Obsidian**, **Magenta Ledger**, **Ember Forge** and **Mana Confluence**. Original and Ember Forge retain their approved appearance. The other layouts use distinct arrangements; Neon Circuit, Verdant, Prism and Obsidian keep their approved palettes. Citrus Relay has top + / bottom - life regions; the other faces use left - / right +. All include opponent controls, both counter shortcuts, settings, recent Undo, battery and lethal warnings.
+The fourteen designs are **Original**, **Azure Comet**, **Copper Petal**, **Neon Circuit**, **Citrus Relay**, **Sunset Meridian**, **Verdant**, **Prism**, **Obsidian**, **Magenta Ledger**, **Ember Forge**, **Mana Confluence**, **After Dark** and **Cinder & Hex**. Citrus Relay has top + / bottom - life regions. The other faces use left - / right +. All include opponent controls, both counter shortcuts, settings, recent Undo, battery and lethal warnings.
 
-![All twelve ARCANA watch faces](docs/previews/watch-faces.png)
+![The first twelve ARCANA watch faces](docs/previews/watch-faces.png)
+
+| After Dark | Cinder & Hex |
+| --- | --- |
+| ![After Dark](docs/previews/after-dark.png) | ![Cinder & Hex](docs/previews/cinder-hex.png) |
 
 Mana Confluence keeps all life, counter, multiplayer, Undo, battery and lethal-warning controls. It appears on the existing third selector page and is remembered after restart. Its five-mana artwork is static; it does not animate while idle.
 
@@ -106,15 +110,15 @@ Life, counters, Undo/Redo history and live network membership are session-only. 
 
 Startup offers **New Game**, **Update** and **About**. Update is enabled only after ARCANA finds a newer stable GitHub Release containing the compatible device firmware. It checks once at startup when home Wi-Fi is configured; starting a game stops update networking. Manual checks and Wi-Fi setup are under About > Wi-Fi & Updates.
 
-About shows the installed version, Michael Dengl's contact email, and **MagicTG Kreuzlingen**. Tap the email or group button to display its QR code. The contact links are `michaeldengl@hotmail.com` and the supplied MagicTG Kreuzlingen WhatsApp invitation.
+About shows the installed version, **https://nova-dynamics.ch**, and **MagicTG Kreuzlingen**. Tap the website to display a QR code that opens the Nova Dynamics homepage, or tap the group button for the supplied MagicTG Kreuzlingen WhatsApp invitation.
 
 Wi-Fi setup displays a scannable code containing the temporary ARCANA network name and password. Scan it with your phone, accept Join, then follow the Wi-Fi sign-in page or notification to enter your home 2.4 GHz Wi-Fi details. If the page does not appear, open **http://192.168.4.1**. Setup closes on Back or after three minutes; it does not run during games. [Wi-Fi setup preview](docs/previews/ui-wifi-setup.png).
 
 The display perimeter outside the face is forced to pure black, including during partial redraws and menu transitions. Firmware clears the full 360 x 360 LCD before enabling the backlight so stale pixels cannot remain around the circular face. This uses the existing transfer buffer rather than adding another LVGL masking layer.
 
-| About and contact | MagicTG Kreuzlingen invite | Firmware updates |
-| --- | --- | --- |
-| ![About ARCANA](docs/previews/ui-about.png) | ![WhatsApp invite QR](docs/previews/ui-whatsapp.png) | ![Firmware updates](docs/previews/ui-updates.png) |
+| About and contact | Nova Dynamics website | MagicTG Kreuzlingen invite | Firmware updates |
+| --- | --- | --- | --- |
+| ![About ARCANA](docs/previews/ui-about.png) | ![Nova Dynamics website QR](docs/previews/ui-website.png) | ![WhatsApp invite QR](docs/previews/ui-whatsapp.png) | ![Firmware updates](docs/previews/ui-updates.png) |
 
 
 Wireless installation requires a one-time USB upgrade to the two-slot firmware layout. Your device name/profile storage stays at the same flash address. See the [wireless update setup and release guide](firmware/OTA.md). The owner's device successfully downloaded v0.15.1 from GitHub over Wi-Fi, booted from the second slot, confirmed its boot health and reported the installed release as current. The v0.15.2 QR/captive-portal phone flow still needs a physical phone check.

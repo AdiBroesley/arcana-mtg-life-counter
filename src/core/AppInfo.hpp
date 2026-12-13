@@ -3,7 +3,7 @@
 // ARCANA_FIRMWARE_* macros so its Update menu installs the combined image from
 // the launcher's own releases instead of replacing itself with ARCANA-only builds.
 #ifndef ARCANA_FIRMWARE_VERSION
-#define ARCANA_FIRMWARE_VERSION "0.17.1"
+#define ARCANA_FIRMWARE_VERSION "0.17.4"
 #endif
 #ifndef ARCANA_FIRMWARE_REPOSITORY
 #define ARCANA_FIRMWARE_REPOSITORY "michaelDengl/arcana-mtg-life-counter"
@@ -16,7 +16,7 @@ inline constexpr const char* version=ARCANA_FIRMWARE_VERSION;
 inline constexpr const char* repository=ARCANA_FIRMWARE_REPOSITORY;
 inline constexpr const char* repositoryUrl="https://github.com/" ARCANA_FIRMWARE_REPOSITORY;
 inline constexpr const char* creator="Michael Dengl";
-inline constexpr const char* contact="michaeldengl@hotmail.com";
+inline constexpr const char* website="https://nova-dynamics.ch";
 inline constexpr const char* group="MagicTG Kreuzlingen";
 inline constexpr const char* whatsapp="https://chat.whatsapp.com/K5KtqoQl1mbJoa2dQBnBVV?s=cl&p=a&iam=2";
 inline constexpr const char* board="jc3636k718";
