@@ -70,7 +70,6 @@ void AppUI::decorateFaceConcept(){
   if(id==3||id==10)lv_obj_set_style_radius(badge,5,0);
  }
  lv_obj_set_style_text_color(value_,lv_color_hex(p.ink),0);lv_obj_set_style_text_color(lifeRight_,lv_color_hex(p.ink),0);
- lv_obj_set_style_arc_width(undoArc_,id==2||id==8?18:id==10?31:25,LV_PART_MAIN);
  auto* layer=box(screen_,0,0,360,360,p.background);lv_obj_set_style_bg_opa(layer,0,0);lv_obj_set_style_radius(layer,0,0);lv_obj_remove_flag(layer,LV_OBJ_FLAG_CLICKABLE);lv_obj_move_background(layer);
  auto disk=[&](int cx,int cy,int diameter,unsigned color){auto* o=box(layer,cx-diameter/2,cy-diameter/2,diameter,diameter,color);lv_obj_set_style_radius(o,LV_RADIUS_CIRCLE,0);lv_obj_remove_flag(o,LV_OBJ_FLAG_CLICKABLE);return o;};
  auto line=[&](int x1,int y1,int x2,int y2,unsigned color,int thickness=1){
@@ -135,8 +134,6 @@ void AppUI::refreshFaceConcept(){
  textColor(value_,lv_color_hex(p.ink));textColor(lifeRight_,lv_color_hex(p.ink));
  textColor(status_,lv_color_hex(lethal?0xffffff:p.gain));textColor(lifeMarker_,lv_color_hex(lethal?0xffffff:p.loss));
  if(faceDesign_==2){lv_obj_set_style_bg_color(status_,lv_color_hex(0x203e4a),0);lv_obj_set_style_bg_opa(status_,lethal?LV_OPA_COVER:LV_OPA_TRANSP,0);lv_obj_set_style_radius(status_,6,0);}
- if(undoArc_){bool available=!game_.recentUndoLabel(lv_tick_get()).empty();lv_obj_set_style_arc_color(undoArc_,lv_color_hex(mix(p.surface,p.accent,available?.45:.18)),LV_PART_MAIN);}
- if(undo_)for(unsigned i=1;i<lv_obj_get_child_count(undo_);++i)textColor(lv_obj_get_child(undo_,i),lv_color_hex(p.ink));
  if(battery_&&conceptBatteryState_!=batteryState_){
   conceptBatteryState_=batteryState_;
   lv_obj_update_layout(battery_);

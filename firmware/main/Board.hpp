@@ -26,7 +26,6 @@ public:
  void pollBattery();
  void pollIdle();
  void diagnoseRing(char command);
- void discardPendingInput();
  void prepareInput();
  void waitForActivity(unsigned milliseconds);
  bool touchHeld()const{return (sampledTouch_.load()&(1u<<18))!=0;}

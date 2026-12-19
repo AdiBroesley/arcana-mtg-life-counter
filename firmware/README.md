@@ -1,6 +1,8 @@
 # ARCANA on Guition JC3636K718
 
-**v0.17.5** adds the north/south split dial for two-player Classic, Brawl and Limited. Both scores can be adjusted by swiping, with settings in the center. Install [v0.17.5](https://github.com/michaelDengl/arcana-mtg-life-counter/releases/tag/v0.17.5) through the knob's **Update** menu.
+**v0.17.6** adds a one-second hold on either split-dial score to choose one of eight saved background colours. Classic, Brawl and Limited use a fixed two-player setup. The release removes on-screen Undo buttons and the split dial's swipe arrows. Install [v0.17.6](https://github.com/michaelDengl/arcana-mtg-life-counter/releases/tag/v0.17.6) through the knob's **Update** menu.
+
+**v0.17.5** introduced the north/south split dial for two-player Classic, Brawl and Limited. Both scores can be adjusted by swiping, with settings in the center.
 
 **v0.17.4** refreshes the artwork for Cinder & Hex on the fourth **Gear > Watch Face** page. Install [v0.17.4](https://github.com/michaelDengl/arcana-mtg-life-counter/releases/tag/v0.17.4) through the knob's **Update** menu.
 
@@ -116,13 +118,7 @@ V2 hides the nonvisual lookup label so its full 156px box cannot invalidate the 
 
 The subsequent active 30-second wheel capture contained 214 accepted wheel batches and 359 drawing passes. Mean frame time was **46.683 ms**, drawing 43.363 ms and LCD transfer 3.320 ms. Detected-pulse-to-final-transfer time averaged **96.956 ms**, with median 91.643 ms, recent p95 154.637 ms and maximum 194.641 ms. Mean transferred area was 8,484 pixels. Compared with the previous manual capture, mean frame time fell from 117.076 to 46.683 ms and mean pulse-to-transfer time from 230.084 to 96.956 ms; these natural-use captures are not identical input replays. Frame time is not equivalent to full-screen FPS, and the input timing excludes pre-detection motion and panel scanout. The owner confirmed this version feels faster and the display looks right, so v2 was retained on the personal device. The four sold units subsequently received the same v2 image, with matching-backup validation, flash verification and clean boot checks on every unit; profile storage was preserved.
 
-Run the repeatable comparison from a Single ARCANA main life face with:
-
-```powershell
-.\.tools\esp-python\Scripts\python.exe tools/profile_device.py --port COM7 --benchmark-undo --output build/render-comparison.log
-```
-
-Leave the controls still until `RENDER_BENCH END restored=1`. The USB-only `b` command runs this comparison. Captures from busy/unsupported views are rejected. Normal `profile_device.py` use still records 30 seconds of real activity.
+These measurements document the earlier curved Undo renderer. Current builds support thirty-second activity captures through `tools/profile_device.py`.
 
 ## Multiplayer and remaining hardware work
 

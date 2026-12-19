@@ -1,8 +1,8 @@
 # Arcana / MTG Life Counter
 
-**Version 0.17.5** adds a north/south split life dial for two-player Classic, Brawl and Limited in Single and Multi ARCANA. The purple score faces north, the teal score faces south, and each player swipes toward the center to add life or toward themselves to subtract it.
+**Version 0.17.6** adds eight saved colours for each half of the split life dial. Hold a score for one second to pick its background colour. Classic, Brawl and Limited start directly as two-player games. The release removes the split dial's swipe arrows and the app's on-screen Undo buttons.
 
-Install [v0.17.5](https://github.com/michaelDengl/arcana-mtg-life-counter/releases/tag/v0.17.5) from the knob's **Update** button after checking for updates over Wi-Fi. Bluetooth remains experimental. Wi-Fi remains selectable for multiplayer and firmware updates.
+Install [v0.17.6](https://github.com/michaelDengl/arcana-mtg-life-counter/releases/tag/v0.17.6) from the knob's **Update** button after checking for updates over Wi-Fi. Bluetooth remains experimental. Wi-Fi remains selectable for multiplayer and firmware updates.
 
 A native Windows digital twin of a round 360 x 360 knob display, with the same LVGL interface running on the ESP32-S3 knob. The app supports Commander, Classic, Commander 2HG, Brawl and Limited, with in-memory matches and a touch/rotary interface.
 
@@ -15,7 +15,7 @@ Arcana is a multi-format Magic: The Gathering life counter for a round touch dis
 - Pick Treasure, Poison, Energy, Experience, Storm, Rad or Shield for either side shortcut without losing counts.
 - Use radial menus for counters, commander damage, coin flips, starter rolls, brightness and game controls.
 - Host or join a local-network Multi Arcana match with persistent player names and synchronized life.
-- Undo recent changes and see clear lethal-condition warnings.
+- See clear lethal-condition warnings and review recent actions in History.
 
 The Windows digital twin shares its game logic and LVGL interface with a **Guition JC3636K718 ESP32-S3 firmware build**, installed and boot-tested on physical units. The adapter covers the display, buffered touch input, corrected rotary input, backlight, persistent device names, voltage-based battery estimation, a dim battery-status RGB ring and direct device-to-device Wi-Fi. Reliable charging/full detection, audio and haptics remain unimplemented. See the [firmware build and backup-first installation guide](firmware/README.md) and [hardware verification notes](docs/hardware.md).
 
@@ -45,7 +45,7 @@ BLE supports up to nine connected guests plus the host; additional game seats ca
 
 Open **Gear > Watch Face** during a match. Browse the four radial pages using **Next** and **Previous**, then tap a design to apply it. A check mark identifies the current choice; **Back** returns to settings. Selection preserves life, counters, Undo history and multiplayer state, and remains selected after restart and new games.
 
-The fourteen designs are **Original**, **Azure Comet**, **Copper Petal**, **Neon Circuit**, **Citrus Relay**, **Sunset Meridian**, **Verdant**, **Prism**, **Obsidian**, **Magenta Ledger**, **Ember Forge**, **Mana Confluence**, **After Dark** and **Cinder & Hex**. Citrus Relay has top + / bottom - life regions. The other faces use left - / right +. All include opponent controls, both counter shortcuts, settings, recent Undo, battery and lethal warnings.
+The fourteen designs are **Original**, **Azure Comet**, **Copper Petal**, **Neon Circuit**, **Citrus Relay**, **Sunset Meridian**, **Verdant**, **Prism**, **Obsidian**, **Magenta Ledger**, **Ember Forge**, **Mana Confluence**, **After Dark** and **Cinder & Hex**. Citrus Relay has top + / bottom - life regions. The other faces use left - / right +. All include opponent controls, both counter shortcuts, settings, battery and lethal warnings.
 
 ![The first twelve ARCANA watch faces](docs/previews/watch-faces.png)
 
@@ -53,7 +53,7 @@ The fourteen designs are **Original**, **Azure Comet**, **Copper Petal**, **Neon
 | --- | --- |
 | ![After Dark](docs/previews/after-dark.png) | ![Cinder & Hex](docs/previews/cinder-hex.png) |
 
-Mana Confluence keeps all life, counter, multiplayer, Undo, battery and lethal-warning controls. It appears on the existing third selector page and is remembered after restart. Its five-mana artwork is static; it does not animate while idle.
+Mana Confluence includes life, counter, multiplayer, battery and lethal-warning controls. It appears on the third selector page and is remembered after restart. Its five-mana artwork stays static while idle.
 
 ![Mana Confluence](docs/previews/mana-confluence.png)
 
@@ -70,7 +70,7 @@ The Windows Face Studio runs these same firmware renderers. Use the left selecto
 - The name keyboard uses gentle curved rows. Green **OK** is above the name; **CHANGE** is an inset bottom button, and **Back** remains alone in the center.
 - **123/ABC** and **DEL** are positioned above the keys beside Back. CHANGE affects only the draft until OK confirms it.
 - The Multi Arcana main face shows your saved name. Original and Ember Forge keep the **heart/skull above the gear** and the **battery below it**; the other designs place these indicators to suit their layout.
-- Match saving and Continue have been removed. The fade uses a single background-opacity cover, and curved Undo letters are reused between updates.
+- Matches run in memory. The fade uses a single background-opacity cover.
 - The watch-face, multiplayer and keyboard screenshots reflect these layouts. Hardware checks include interrupted flash-save recovery and idle-dimming/wake-gesture tests; eleven native suites and eleven host-tool tests pass. The firmware also supports on-demand 30-second performance captures over USB.
 
 ## Build and run on Windows
@@ -98,7 +98,7 @@ CMake fetches pinned **LVGL 9.2.2** and **SDL 2.30.11** sources on first configu
 Startup offers **New Game**, **Update** and **About**. Matches run entirely in memory; there is no Continue or automatic match saving.
 
 1. Select **New Game**, then **SINGLE ARCANA** for the regular format selector, or **MULTI ARCANA** for name entry and Host/Join. Only format titles appear in the format selector.
-2. Confirm the player setup in its round menu. Commander defaults to four players and Classic to two; both allow 2-6. Brawl and Limited use two players. Commander 2HG defaults to two teams and allows 2-6 teams (4-12 players), with two players per team. Rotary or the side sections adjust configurable counts; central Back returns one step without replacing an existing match.
+2. Classic, Brawl and Limited start with two players as soon as you select the format. Commander defaults to four players and supports 2–6. Commander 2HG defaults to two teams and supports 2–6 teams, with two players per team. Use the wheel or side sections to adjust either count, then tap **Confirm**.
 3. In Single Arcana, Confirm opens the main dial. **P1 is always you**. In 2HG, P1/P2 are your team; P3/P4, P5/P6 and successive pairs form the other teams. All enemy seats appear in the top tabs.
 4. Tap the red/green life halves for -/+1, or hold for -/+5 per one-second beat. The encoder edits life immediately. Outer +/- controls adjust their selected counter.
 5. In Single Arcana, opponent tabs show incoming commander damage in Commander/2HG and the opponent's life in Classic/Brawl/Limited. Their round screens edit the corresponding value; central Back returns to P1. New games restore every tracked life total to the selected preset.
@@ -176,18 +176,18 @@ The user completed a successful five-device multiplayer playtest on 2026-11-21, 
 | Format | Default seats | Starting life | Opponent display |
 | --- | --- | --- | --- |
 | Commander | 4 (2-6) | 40 each | Incoming commander damage |
-| Classic | 2 (2-6) | 20 each | Split dial for two players, life tabs for larger tables |
+| Classic | 2 | 20 each | Split dial |
 | 2HG | 2-6 teams, 4-12 players | 40 shared per team | Incoming commander damage |
 | Brawl | 2 | 25 each | Split dial |
 | Limited | 2 | 20 each | Split dial |
 
-On the split dial, tap a half to select the score for the wheel. Open the center gear for settings and **Trackers**. **Watch Face** is available in Commander.
+On the split dial, tap a half to select the score for the wheel. Hold either score for one second to choose one of eight background colours for that half. The device remembers both colours across games and restarts. Open the center gear for settings and **Trackers**. **Watch Face** is available in Commander.
 
 2HG is the requested **Commander variant with 40 team life**, not the ordinary 30-life 2HG preset. P1/P2 share life and a poison count (loss warning at 15); other modes use poison 10. In the 2HG commander panel, **To P1 / To P2** selects the damage recipient. Damage to the two teammates is never added together for the 21-damage warning; linked life changes affect their shared total. Every opposing team's shared life is modeled independently. Each setup step adds/removes one whole team: **2 Teams / 4P** through **6 Teams / 12P**. Starter rolls select **T1-T6** as appropriate. Optional Energy/Experience/etc. remain local-player counters.
 
 Brawl uses the requested tabletop 25-life preset and has no commander-damage loss warning. See [Wizards' Brawl format page](https://magic.wizards.com/en/formats/brawl). No separate Arena preset is included.
 
-## Main-face shortcuts and five-second Undo
+## Main-face counter shortcuts
 
 The left shortcut defaults to Treasures; the right defaults to Poison. Each shows its own current count on the symbol. The curved +/- segments above and below each symbol edit that side's **selected tracker**, independently of life. Their outside edge follows the main-face circle, while their inside edge stops at the continuous teal life-dial ring beside the segmented ring. Plus is green and minus is pink; their symbols sit in the center of each visible curved field. Both token outlines match the main-face teal.
 
@@ -195,14 +195,13 @@ The left shortcut defaults to Treasures; the right defaults to Poison. Each show
 - Both shortcut choices and all counts stay in memory for the current match. New Game resets them to their defaults.
 - Shield is a **manual tally** for the permanent(s) you are tracking, not a player counter or automated prevention effect. Storm counts spells manually; the app does not infer card triggers.
 
-The main-face **Undo** reverses the entire group of game edits from the preceding **five seconds**, including linked life/commander damage and counter edits. Two five-step life reductions show **Undo -10**. A single-counter group shows its delta and name; mixed edits show an edit count. After five seconds with no eligible edits it becomes disabled. Normal Undo/Redo remains available under Trackers > History and through Ctrl+Z/Y. A recently undone group can be redone as one history entry. The quick group can include more than 64 rapid edits; restarting clears both advanced history and the five-second window.
+The simulator supports **Ctrl+Z** and **Ctrl+Y** to step through the current match's history.
 
 ## Watch face and interaction
 
 - Life totals use **00-09** for single digits, with units on the right of the central gear. Tap red/green for -/+1; hold for -/+5 per second. Release adds no extra tap.
 - The red heart becomes a **white skull with a white reason** at zero life, lethal poison or lethal commander damage. Correcting the condition restores the heart. Warnings remain advisory and never automatically end a game.
 - Opponent names/numbers follow the top arc and the **whole colored tile** accepts touch. Single shows Pn; Multi shows registered names and synchronized life. Single 2HG supports ten enemy-player tiles, P3-P12.
-- The bottom **Undo tile and its text both follow the circle**, mirrored against the player tiles. Its curved hit area, timed amount and disabled state match the visible shape.
 - The two side-counter icons match their type's background color in the selector. Their teal outlines and complete count badges remain consistent across types.
 - All tool screens use colored radial sections, white icons and **grey Back on a black center**. Back returns one step without confirming, rolling or changing counters.
 - Navigation uses a **180 ms ease-out fade**, with updates at most every 33 ms through one fading cover rather than per-widget alpha layers. Outer frame rings stay opaque. Life/counter edits are instant, and animation stops completely when finished or powered off.
@@ -221,7 +220,7 @@ In Original, the gear sits centrally between the two parts of the white life tot
 
 - **Watch Face:** browse all eleven designs across three radial pages, with the selected face marked and saved for restart.
 - **Brightness:** adjust and save the display level from 0-100%.
-- **New Game:** asks Yes/No, then opens Single/Multi selection and the chosen setup flow. The current match is replaced only on Confirm; cancelling preserves it.
+- **New Game:** asks Yes/No, then opens Single/Multi and format selection. Selecting a fixed two-player format starts the new match. Commander and 2HG start after **Confirm**.
 - **Flip Coin:** shows a random Heads/Tails result, with Flip again and central Back.
 - **End Game:** confirms whether to finish the match and return to startup.
 - **Roll:** rolls one D20 per player, or per team in 2HG. The highest result starts; only tied high rollers reroll. The screen shows the winner and the final round's rolls, with Roll again and central Back. An exceptionally long unresolved tie offers another roll rather than choosing a biased winner.

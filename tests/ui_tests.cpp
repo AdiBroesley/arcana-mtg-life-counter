@@ -58,7 +58,7 @@ void checkFullRedrawMatches(const std::string& description,int uniformTolerance=
  if(pixels==incremental)return;
  unsigned count=0;int minX=360,minY=360,maxX=0,maxY=0,maxDifference=0;bool centerMatches=true;
  for(int y=0;y<size;++y)for(int x=0;x<size;++x){auto a=incremental[y*size+x],b=pixels[y*size+x];if(a!=b){++count;minX=std::min(minX,x);minY=std::min(minY,y);maxX=std::max(maxX,x);maxY=std::max(maxY,y);for(int shift:{0,8,16}){auto difference=std::abs(static_cast<int>((a>>shift)&255)-static_cast<int>((b>>shift)&255));maxDifference=std::max(maxDifference,difference);if(x>=80&&x<280&&y>=110&&y<285&&difference>1)centerMatches=false;}}}
- // LVGL's rotated tab/Undo glyph edges can round differently with a different
+ // LVGL's rotated glyph edges can round differently with a different
  // clipping rectangle (13 pixels in the reference capture). Keep central life,
  // battery and warning pixels exact to one level, and bound edge variation.
  // Scaled text can round differently across clipped ARGB layers. A uniform
@@ -154,32 +154,22 @@ int main() {
  click("Commander");click("Confirm");check(game.state().active && game.state().playerCount==4,"confirmed four-player match");
  check(!find(lv_screen_active(),"P1") && find(lv_screen_active(),"P4") && !find(lv_screen_active(),"P5"),"tabs match selected player count");screenshot("ui-home.bmp");
  tick(30);auto idleFlushes=flushCount;tick(50);check(flushCount==idleFlushes,"idle life face must not continuously invalidate/redraw");
- auto* undoSemantic=find(lv_screen_active(),"Undo");auto* undoTarget=lv_obj_get_parent(undoSemantic);
- check(lv_obj_get_style_opa(undoTarget,0)==255,"disabled Undo touch target must not create a large opacity layer");
+ check(!find(lv_screen_active(),"Undo"),"Commander dial has no Undo button");
  auto pixelsBeforeFirstWheel=flushedPixels;
- game.setActionTime(lv_tick_get());game.adjustLife(-1);ui.update();tick(15);undoSemantic=find(lv_screen_active(),"Undo -1");check(undoSemantic,"recent Undo label is updated");
+ game.setActionTime(lv_tick_get());game.adjustLife(-1);ui.update();tick(15);
  std::cout<<"First life edit redraw: "<<flushedPixels-pixelsBeforeFirstWheel<<" pixels\n";
- check(flushedPixels-pixelsBeforeFirstWheel<size*size/3,"the first wheel edit and Undo activation must not repaint the whole face");
- undoTarget=lv_obj_get_parent(undoSemantic);auto* firstUndoLetter=lv_obj_get_child(undoTarget,1);auto undoGlyphCount=lv_obj_get_child_count(undoTarget);
+ check(flushedPixels-pixelsBeforeFirstWheel<size*size/3,"the first life edit must not repaint the whole face");
  tick(15);auto pixelsBeforeWheel=flushedPixels;
- game.adjustLife(-1);ui.update();tick();check(find(lv_screen_active(),"Undo -2")&&lv_obj_get_child(undoTarget,1)==firstUndoLetter&&lv_obj_get_child_count(undoTarget)==undoGlyphCount,"curved Undo letters are reused between edits");
+ game.adjustLife(-1);ui.update();tick();check(!find(lv_screen_active(),"Undo -2"),"life edits do not make an Undo button appear");
  auto wheelPixels=flushedPixels-pixelsBeforeWheel;std::cout<<"Steady life edit redraw: "<<wheelPixels<<" pixels\n";
- check(wheelPixels>0&&wheelPixels<size*size/10,"steady life changes must redraw only the changed number and Undo glyphs");
+ check(wheelPixels>0&&wheelPixels<size*size/10,"steady life changes must redraw only the changed number");
  checkFullRedrawMatches("steady wheel edit");
  auto pixelsBeforeExpiry=flushedPixels;
- lv_tick_inc(5100);ui.update();tick(15);check(find(lv_screen_active(),"Undo")&&lv_obj_get_child_count(undoTarget)==undoGlyphCount&&lv_obj_has_flag(lv_obj_get_child(undoTarget,-1),LV_OBJ_FLAG_HIDDEN),"expired Undo hides surplus glyphs for reuse");
- std::cout<<"Undo expiry redraw: "<<flushedPixels-pixelsBeforeExpiry<<" pixels\n";
- check(flushedPixels-pixelsBeforeExpiry<size*size/3,"Undo expiry must stay within its visible bottom sector");
- checkFullRedrawMatches("Undo expiry");
+ lv_tick_inc(5100);ui.update();tick(15);check(flushedPixels==pixelsBeforeExpiry,"idle history expiry does not redraw the dial");
  for(auto life:{9,10,99,100,1000,-1,0,40}){
   game.adjustLife(life-game.player().life);tick(15);
   checkFullRedrawMatches("life "+std::to_string(life));
  }
- auto benchmarkLife=game.player().life;auto benchmarkHistory=game.history().size();auto benchmarkCursor=game.historyCursor();auto benchmarkRevision=game.revision();auto benchmarkUndo=game.recentUndoLabel(lv_tick_get());
- auto renderTrials=ui.benchmarkUndoDrawing();
- check(renderTrials.size()==72,"Undo drawing comparison must use three equal 24-sample phases");
- check(game.player().life==benchmarkLife&&game.history().size()==benchmarkHistory&&game.historyCursor()==benchmarkCursor&&game.revision()==benchmarkRevision&&game.recentUndoLabel(lv_tick_get())==benchmarkUndo,"drawing comparison must restore the original model, history and recent Undo");
- checkFullRedrawMatches("restored benchmark face");
  game.startNewGame(4);ui.goHome();tick(30);
  // Regression: the whole top segment must start at the divider, not merely change color there.
  bool strayStroke=false;
@@ -208,13 +198,15 @@ int main() {
  game.reset();game.adjustLife(2);tick();
  trackers();click("POISON");rotate(10);
  check(game.poisonWarning(),"poison editor and threshold");screenshot("ui-poison.bmp");
- click("Undo");check(game.player().counters[0]==0,"counter undo button enabled after edit");
+ check(!find(lv_screen_active(),"Undo"),"counter editor has no Undo button");
+ ui.undo();tick();check(game.player().counters[0]==0,"simulator Undo shortcut still works while editing a counter");
  ui.redo();tick();check(game.player().counters[0]==10,"counter redo button");
  click("Close");trackers();click("COMMANDER DAMAGE");click("P2 / COMMANDER A");rotate(4);click("Apply 5 damage");
  check(game.source(1)->damage==5&&game.player().life==37,"linked damage receipt");
  click("Also subtract life: ON");rotate(20);click("Apply 21 damage");
  check(game.source(1)->damage==26&&game.player().life==37,"record-only receipt");screenshot("ui-damage.bmp");
- click("Undo");check(game.source(1)->damage==5&&game.player().life==37,"record-only undo");
+ check(!find(lv_screen_active(),"Undo"),"damage editor has no Undo button");
+ ui.undo();tick();check(game.source(1)->damage==5&&game.player().life==37,"record-only undo");
  ui.undo();tick();check(game.source(1)->damage==0&&game.player().life==42,"linked receipt atomic undo");
  ui.redo();tick();check(game.source(1)->damage==5&&game.player().life==37,"linked receipt redo");
  click(LV_SYMBOL_LEFT);click("+ Commander source");click("Add source");
@@ -236,7 +228,8 @@ int main() {
  click("Close");trackers();click("TABLE STATUS");click("MONARCH");click("INITIATIVE");click("CITY'S BLESSING");click("DAY / NIGHT");
  check(game.player().monarch&&game.player().initiative&&game.player().cityBlessing&&game.state().dayNight==mtg::DayNight::Day,"status toggles");screenshot("ui-status.bmp");
  click(LV_SYMBOL_LEFT);click("HISTORY");screenshot("ui-history.bmp");
- click("Undo");check(game.state().dayNight==mtg::DayNight::Neither,"history undo");click("Redo");check(game.state().dayNight==mtg::DayNight::Day,"history redo");
+ check(!find(lv_screen_active(),"Undo"),"history has no Undo button");
+ ui.undo();tick();check(game.state().dayNight==mtg::DayNight::Neither,"history undo");click("Redo");check(game.state().dayNight==mtg::DayNight::Day,"history redo");
  ui.goHome();tick();hardware.togglePower();rotate(5);check(game.player().life==37,"power-off rotation ignored");
  hardware.togglePower();rotate(-2);check(game.player().life==35,"power-on rotation works");
  game.reset();ui.goHome();tick();check(game.player().life==40&&game.player().counters[0]==0,"reset refresh");
@@ -252,13 +245,13 @@ int main() {
  check(game.serialize()==beforeTools,"random tools do not mutate match stats");
  game.adjustLife(-5);game.adjustCounter(mtg::Counter::Treasure,7);game.adjustCounter(mtg::Counter::Poison,3);tick();
  click(LV_SYMBOL_SETTINGS);click("New Game");screenshot("ui-reset-confirm.bmp");click("No");check(game.player().life==35&&game.player().counters[6]==7,"No preserves match");
- auto preservedMatch=game.serialize();click("New Game");click("Yes");click("SINGLE ARCANA");click("Classic");click("Back");click("Back");click("Back");check(game.serialize()==preservedMatch&&find(lv_screen_active(),"New Game"),"cancel format setup preserves current match");
+ auto preservedMatch=game.serialize();click("New Game");click("Yes");click("SINGLE ARCANA");click("Commander");click("Back");click("Back");click("Back");check(game.serialize()==preservedMatch&&find(lv_screen_active(),"New Game"),"cancel format setup preserves current match");
  click("New Game");click("Yes");click("SINGLE ARCANA");click("Commander");rotate(2);click("Confirm");check(game.state().playerCount==6&&game.player().life==40&&game.player().counters[6]==0&&game.player().counters[0]==0,"Yes resets current player count and stats");
  game.startNewGame(1);ui.goHome();tick();check(!find(lv_screen_active(),"P1")&&!find(lv_screen_active(),"P2")&&find(lv_screen_active(),LV_SYMBOL_SETTINGS),"solo layout has no opponent tabs");
  game.startNewGame(4);ui.goHome();tick();rotate(-5);rotate(-5);
- check(game.player().life==30&&find(lv_screen_active(),"Undo -10"),"two -5 rotations aggregate on main Undo");screenshot("ui-adjustments-home.bmp");
- click("Undo -10");check(game.player().life==40,"main Undo reverses five-second group");
- rotate(5);tick(251);check(game.player().life==45&&lv_obj_has_state(lv_obj_get_parent(find(lv_screen_active(),"Undo")),LV_STATE_DISABLED),"expired main Undo disabled");
+ check(game.player().life==30&&!find(lv_screen_active(),"Undo -10"),"two -5 rotations update life without a visible Undo control");screenshot("ui-adjustments-home.bmp");
+ ui.undo();ui.undo();tick();check(game.player().life==40,"simulator Undo can reverse both rotations");
+ rotate(5);tick(251);check(game.player().life==45&&!find(lv_screen_active(),"Undo"),"idle life dial has no Undo control");
  clickAt(35,195);check(find(lv_screen_active(),"ENERGY")&&find(lv_screen_active(),"Back"),"short tap opens left picker without editing a counter");click("ENERGY");
  check(game.state().shortcuts[0]==mtg::Counter::Energy,"left picker changes shortcut");
  clickAt(35,141);clickAt(35,141);clickAt(35,245);check(game.player().counters[1]==1&&game.player().life==45,"left side +/- edit selected energy only");
@@ -315,13 +308,16 @@ int main() {
  hardware.setBattery(75);tick();
  for(auto entry:std::vector<std::pair<const char*,std::int64_t>>{{"Classic",20},{"Brawl",25},{"Limited",20}}){
   game.endGame();ui.showStartup();tick(12);check(find(lv_screen_active(),"LIFE COUNTER")&&!find(lv_screen_active(),"COMMANDER LIFE COUNTER"),"startup title has no Commander prefix");
-  click("New Game");click("SINGLE ARCANA");click(entry.first);check(find(lv_screen_active(),"2-Players"),"noncommander preset defaults to two players");click("Confirm");tick(12);
-  check(game.player().life==entry.second&&game.life(2)==entry.second&&!game.commanderWarning(),"preset starts both players at correct HP");
+  click("New Game");click("SINGLE ARCANA");click(entry.first);tick(12);
+  check(game.state().active&&game.state().playerCount==2&&game.life(1)==entry.second&&game.life(2)==entry.second&&!find(lv_screen_active(),"Confirm"),"preset starts a two-player game immediately with the correct life");
+  check(!find(lv_screen_active(),"Undo")&&!find(lv_screen_active(),LV_SYMBOL_UP)&&!find(lv_screen_active(),LV_SYMBOL_DOWN),"duel dial has neither Undo nor swipe arrows");
   screenshot((std::string("ui-")+entry.first+"-home.bmp").c_str());
   auto* p1=find(lv_screen_active(),"P1");auto* p2=find(lv_screen_active(),"P2");
   check(p1&&p2&&lv_obj_get_y(p1)>180&&lv_obj_get_y(p2)<180&&lv_obj_get_style_transform_rotation(p2,0)==1800,"split dial faces players at opposite ends");
   clickAt(180,107);check(game.life(2)==entry.second,"tapping a half selects it without editing life");
-  swipe(180,125,89,180);check(game.life(2)==entry.second-3&&game.life(1)==entry.second,"north player can drag toward themselves to reduce their score");
+  hardware.setTouch({180,125,true});tick(5);hardware.setTouch({180,89,true});tick(55);
+  check(game.life(2)==entry.second-3&&game.life(1)==entry.second&&!find(lv_screen_active(),"NORTH COLOUR"),"north swipe lowers life and a pause after moving does not open the palette");
+  hardware.setTouch({180,89,false});tick(5);
   swipe(230,206,158,230);check(game.life(1)==entry.second+4&&game.life(2)==entry.second-3,"south drag retains the original player when crossing the divider");
   rotate(-1);check(game.life(1)==entry.second+3,"wheel edits the selected half");
   click(LV_SYMBOL_SETTINGS);check(!find(lv_screen_active(),"Watch Face")&&find(lv_screen_active(),"Trackers"),"duel gear keeps trackers and omits Watch Face");
@@ -329,6 +325,27 @@ int main() {
   check(game.life(1)==entry.second+3&&game.life(2)==entry.second-3,"duel life persists through settings");
   game.reset();tick();check(game.life(2)==entry.second&&game.player().life==entry.second,"reset restores both starting life totals");
  }
+ tick(12);
+ auto duelBackground=[&](int y){return pixels[y*size+70]&0xffffff;};
+ auto southDefault=duelBackground(260);
+ auto northDefault=duelBackground(100);
+ hardware.setTouch({180,107,true});tick(45);check(!find(lv_screen_active(),"NORTH COLOUR"),"palette waits a full second");
+ tick(10);check(find(lv_screen_active(),"NORTH COLOUR"),"holding the northern score opens its palette");
+ for(const char* color:{"Teal","Purple","Blue","Green","Red","Amber","Pink","Slate"})check(find(lv_screen_active(),color),"palette contains all eight colours");
+ screenshot("ui-duel-colours.bmp");
+ hardware.setTouch({180,70,true});tick(10);hardware.setTouch({180,70,false});tick(5);
+ check(find(lv_screen_active(),"NORTH COLOUR"),"the gesture that opened the palette cannot pick a colour");
+ click("Blue");tick(12);
+ check(!find(lv_screen_active(),"NORTH COLOUR"),"choosing Blue returns to the life dial");
+ auto northBlue=duelBackground(100);
+ check(northBlue!=northDefault,"choosing Blue changes the north background");
+ check(duelBackground(260)==southDefault,"choosing a north colour preserves the south background");
+ hardware.setTouch({180,253,true});tick(55);hardware.setTouch({180,253,false});tick(5);
+ check(find(lv_screen_active(),"SOUTH COLOUR"),"holding the southern score opens its palette");
+ click("Amber");tick(12);
+ check(!find(lv_screen_active(),"SOUTH COLOUR")&&duelBackground(260)!=southDefault&&duelBackground(100)==northBlue,"south palette updates its background independently");
+ check(game.life(1)==20&&game.life(2)==20,"opening and applying duel colours leaves life intact");
+ screenshot("ui-duel-custom-colours.bmp");
  game.startNewGame(3,mtg::GameFormat::Classic);ui.goHome();tick(12);
  click("P2");check(find(lv_screen_active(),"P2 / LIFE"),"larger Classic tables retain separate opponent menus");
  rotate(-3);click("+");check(game.life(2)==18&&game.life(1)==20,"larger Classic tables still edit opponent life independently");click("Back");
@@ -369,7 +386,9 @@ int main() {
  click("BOB");check(find(lv_screen_active(),"Synced"),"remote player life is read-only");rotate(5);check(game.player().life==40&&networking.opponents()[0].life==40,"guest cannot edit another player's life");
  wire.incoming.push_back({"remote",networkState(3,true,32)});tick(12);check(find(lv_screen_active(),"32"),"remote life refreshes in player menu");screenshot("ui-multi-opponent.bmp");click("Back");
  click(LV_SYMBOL_SETTINGS);click("New Game");click("Yes");click("SINGLE ARCANA");click("Commander");click("Confirm");check(identity.name()=="ALICE"&&!networking.attached(),"new single game preserves identity and leaves network");
- click(LV_SYMBOL_SETTINGS);click("New Game");click("Yes");click("MULTI ARCANA");check(find(lv_screen_active(),"ALICE"),"name entry remembers saved name");click("CHANGE");check(identity.name()=="ALICE","CHANGE preserves the previously saved name");for(const char* key:{"A","L","I","C","E"})click(key);click("OK");click("Host");click("Classic");click("Confirm");check(networking.hosting()&&find(lv_screen_active(),"Start game"),"host configures a real lobby");click("Start game");check(networking.started()&&find(lv_screen_active(),"ALICE")&&find(lv_screen_active(),"P2"),"duel host starts with one device and displays both seats");
+ click(LV_SYMBOL_SETTINGS);click("New Game");click("Yes");click("MULTI ARCANA");check(find(lv_screen_active(),"ALICE"),"name entry remembers saved name");click("CHANGE");check(identity.name()=="ALICE","CHANGE preserves the previously saved name");for(const char* key:{"A","L","I","C","E"})click(key);click("OK");click("Host");click("Classic");check(networking.hosting()&&networking.capacity()==2&&find(lv_screen_active(),"Start game")&&!find(lv_screen_active(),"Confirm"),"duel host skips player setup and opens a two-seat lobby");click("Start game");check(networking.started()&&find(lv_screen_active(),"ALICE")&&find(lv_screen_active(),"P2"),"duel host starts with one device and displays both seats");
+ hardware.setTouch({180,253,true});tick(55);hardware.setTouch({180,253,false});tick(5);click("Green");
+ mtg::DeviceProfile colorRestart(&profileMemory);check(colorRestart.load()&&colorRestart.duelColors()==std::array<unsigned,2>{3,1},"duel side colours survive a profile reload");
  swipe(180,95,107,180);check(networking.opponents()[0].life==21&&game.player().life==20,"duel host can swipe for a player without an Arcana");screenshot("ui-open-network-slot.bmp");
  wire.incoming.push_back({"visitor",Json{{"v",1},{"t","find"}}.dump()});tick();std::string hostedId;for(const auto& packet:wire.sent){auto value=Json::parse(packet.data);if(value["t"]=="advert")hostedId=value["game"].get<std::string>();}check(!hostedId.empty(),"host advertises its lobby");
  wire.incoming.push_back({"guest",Json{{"v",1},{"t","join"},{"game",hostedId},{"id",std::string(32,'c')},{"name","CAROL"}}.dump()});tick(12);check(find(lv_screen_active(),"CAROL")&&!find(lv_screen_active(),"P2")&&game.player().life==20&&networking.opponents()[0].life==21,"late join replaces the placeholder while preserving tracked HP");screenshot("ui-late-joined-player.bmp");
@@ -390,12 +409,12 @@ int main() {
   tap(layout.counters[0].icon);check(find(lv_screen_active(),"ENERGY"),"each face opens the counter picker");click("ENERGY");check(game.state().shortcuts[0]==mtg::Counter::Energy,"each face can replace its selected counter");
   click(LV_SYMBOL_SETTINGS);check(find(lv_screen_active(),"Flip Coin")&&find(lv_screen_active(),"Display"),"each face keeps the full gear menu");click("Back");
   click("P2");check(find(lv_screen_active(),"P2 / CMD"),"each face opens opponent commander damage");click("Back");
-  game.startNewGame(4);multiUI.goHome();tick(15);game.setActionTime(lv_tick_get());game.adjustLife(-1);tick(5);tap(layout.undo);check(game.player().life==40,"each face keeps grouped recent Undo");
+  check(!find(lv_screen_active(),"Undo"),"every Commander face omits the Undo button");
   game.adjustLife(-game.player().life);tick(15);check(find(lv_screen_active(),"\xef\x95\x8c")&&find(lv_screen_active(),"LIFE 0 OR LESS"),"each face keeps the skull and lethal reason");
   game.startNewGame(4);multiUI.goHome();tick(18);screenshot(("ui-face-"+std::to_string(design)+".bmp").c_str());
   if(design==11){
    for(int target:{41,39,100,9,0,40}){game.setActionTime(lv_tick_get());game.adjustLife(target-game.player().life);tick(20);checkFullRedrawMatches("mana stained-glass life "+std::to_string(target),3);}
-   tick(270);checkFullRedrawMatches("mana Undo expiry",3);auto idleFrames=flushCount;tick(50);check(flushCount==idleFrames,"mana artwork must not animate or redraw while idle");
+   tick(270);checkFullRedrawMatches("mana idle dial",3);auto idleFrames=flushCount;tick(50);check(flushCount==idleFrames,"mana artwork must not animate or redraw while idle");
   }
   if(mtg::redesignedFace(design))for(unsigned players:{2u,6u,12u}){game.startNewGame(players,players==12?mtg::GameFormat::TwoHeadedGiant:mtg::GameFormat::Commander);multiUI.goHome();tick(18);check(multiUI.faceControlsFit(),"controls and player tiles must remain complete at every table size");if(players==12){check(find(lv_screen_active(),"P12"),"largest tables keep every opponent accessible");click("P12");check(find(lv_screen_active(),"P12 / CMD"),"last large-table player remains clickable");click("Back");}}
  }
@@ -415,7 +434,7 @@ int main() {
  click(LV_SYMBOL_SETTINGS);click("Watch Face");click("Previous");click("Previous");click("Prism");
  check(multiUI.faceDesign()==7&&identity.faceDesign()==7&&game.serialize()==matchBeforeStyle,"selecting a face saves preference without changing match or Undo");
  click(LV_SYMBOL_SETTINGS);click("Display");click("Brightness");auto savesBeforeBrightness=profileMemory.saves;rotate(-1);rotate(-1);rotate(35-static_cast<int>(hardware.brightness()));check(profileMemory.saves==savesBeforeBrightness,"brightness wheel adjustments do not write at every step");tick(50);check(profileMemory.saves==savesBeforeBrightness+1,"settled brightness is saved exactly once");check(identity.brightness()==35,"brightness persists after adjustment settles");click("Back");click("Back");click("Back");
- mtg::DeviceProfile appearanceReboot(&profileMemory);check(appearanceReboot.load()&&appearanceReboot.name()=="ALICE"&&appearanceReboot.faceDesign()==7&&appearanceReboot.brightness()==35,"profile reader restores name, face and brightness together");
+ mtg::DeviceProfile appearanceReboot(&profileMemory);check(appearanceReboot.load()&&appearanceReboot.name()=="ALICE"&&appearanceReboot.faceDesign()==7&&appearanceReboot.brightness()==35&&appearanceReboot.duelColors()==std::array<unsigned,2>{3,1},"profile reader restores name, face, brightness and duel colours together");
  hardware.setBrightness(100);mtg::AppUI rebootUI(game,hardware,device,random,&appearanceReboot);app=&rebootUI;tick(15);check(rebootUI.faceDesign()==7&&hardware.brightness()==35,"UI startup applies saved face and brightness");rebootUI.goHome();tick(15);check(rebootUI.faceControlsFit(),"restored face builds correctly");
  click(LV_SYMBOL_SETTINGS);click("Display");click("Brightness");rotate(-35);click("Back");check(appearanceReboot.brightness()==0,"leaving brightness immediately saves even zero percent");
  click("Back");auto darkLife=game.player().life;rotate(1);check(hardware.brightness()==10&&game.player().life==darkLife,"clockwise rotation recovers zero brightness without editing life");
