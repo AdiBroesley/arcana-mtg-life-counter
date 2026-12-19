@@ -1,8 +1,8 @@
 # Arcana / MTG Life Counter
 
-**Version 0.17.4** refreshes the **Cinder & Hex** watch face with new violet-and-ember portraits on the knob and in the desktop Face Studio.
+**Version 0.17.5** adds a north/south split life dial for two-player Classic, Brawl and Limited in Single and Multi ARCANA. The purple score faces north, the teal score faces south, and each player swipes toward the center to add life or toward themselves to subtract it.
 
-Install [v0.17.4](https://github.com/michaelDengl/arcana-mtg-life-counter/releases/tag/v0.17.4) from the knob's **Update** button after checking for updates over Wi-Fi. Bluetooth remains experimental. Wi-Fi remains selectable for multiplayer and firmware updates.
+Install [v0.17.5](https://github.com/michaelDengl/arcana-mtg-life-counter/releases/tag/v0.17.5) from the knob's **Update** button after checking for updates over Wi-Fi. Bluetooth remains experimental. Wi-Fi remains selectable for multiplayer and firmware updates.
 
 A native Windows digital twin of a round 360 x 360 knob display, with the same LVGL interface running on the ESP32-S3 knob. The app supports Commander, Classic, Commander 2HG, Brawl and Limited, with in-memory matches and a touch/rotary interface.
 
@@ -142,7 +142,7 @@ After confirming the name:
 - **Host** chooses a format and player/team capacity, then creates a lobby named after the host. Start game works with a partially filled roster, including 2HG and even a single connected Arcana. The selected count reserves seats for people without devices or delayed players.
 - **Late arrivals** can join after play has started. Every unclaimed seat stays visible as a dim P2-Pn tile; the host can track its life manually. Joining claims the next free seat, replaces its label with the registered name and inherits the tracked life/counters without resetting anyone else. In 2HG this includes the current shared team life and poison.
 - **Join** discovers hosted games on the same LAN. Select a host's name to join, without a password. Discovery refreshes automatically and has Refresh/Next controls for multiple pages.
-- Each device edits its own life and counters. Other players' registered names and life totals replace the P2-Pn tiles in Multi, including Commander. Tapping a remote tile opens a read-only life view; longer names may be shortened on narrow tiles and appear in full in that view.
+- In two-player Classic, Brawl and Limited, a host on v0.17.5 or newer synchronizes both editable scores. In games with opponent tiles, each device edits its own life and counters. Tapping a joined player's tile opens their life view.
 - The host coordinates state. Edits have sequence numbers/acknowledgements and retries; duplicate packets never apply twice. Rapid edits coalesce without losing their total. 2HG teammates share life and poison; other counters remain individual. Commander-damage bookkeeping remains local to each device, with linked life changes synchronized.
 - Host End Game closes the clients' matches. A guest End Game leaves only that guest. Local stats remain in memory if communication fails. Heartbeats mark missing devices and joining again with the same profile reconnects the same participant while the host is still running.
 
@@ -173,13 +173,15 @@ The user completed a successful five-device multiplayer playtest on 2026-11-21, 
 | --- | --- | --- |
 | ![Format selector](docs/previews/formats.png) | ![Six teams, twelve players](docs/previews/ui-6-teams-setup.png) | ![All enemy-player tiles](docs/previews/ui-6-teams-home.png) |
 
-| Format | Default seats | Starting life | Opponent tabs |
+| Format | Default seats | Starting life | Opponent display |
 | --- | --- | --- | --- |
 | Commander | 4 (2-6) | 40 each | Incoming commander damage |
-| Classic | 2 (2-6) | 20 each | Opponent life |
+| Classic | 2 (2-6) | 20 each | Split dial for two players, life tabs for larger tables |
 | 2HG | 2-6 teams, 4-12 players | 40 shared per team | Incoming commander damage |
-| Brawl | 2 | 25 each | Opponent life |
-| Limited | 2 | 20 each | Opponent life |
+| Brawl | 2 | 25 each | Split dial |
+| Limited | 2 | 20 each | Split dial |
+
+On the split dial, tap a half to select the score for the wheel. Open the center gear for settings and **Trackers**. **Watch Face** is available in Commander.
 
 2HG is the requested **Commander variant with 40 team life**, not the ordinary 30-life 2HG preset. P1/P2 share life and a poison count (loss warning at 15); other modes use poison 10. In the 2HG commander panel, **To P1 / To P2** selects the damage recipient. Damage to the two teammates is never added together for the 21-damage warning; linked life changes affect their shared total. Every opposing team's shared life is modeled independently. Each setup step adds/removes one whole team: **2 Teams / 4P** through **6 Teams / 12P**. Starter rolls select **T1-T6** as appropriate. Optional Energy/Experience/etc. remain local-player counters.
 
@@ -274,7 +276,7 @@ The right panel provides encoder buttons, logical power, restart and new-game se
 
 `tools\run_tests.bat` runs twelve suites: game rules, in-memory state snapshots, interrupted device-profile storage recovery, idle-backlight policy/timing statistics, BLE framing/radio fallback, firmware release compatibility, multiplayer protocol/profile behavior, real UDP discovery/sync, separate host/client processes, round-screen UI, SDL smoke and fresh startup across separate processes. Coverage includes all five formats; 2-6 teams and all twelve seats; startup update availability/About/contact navigation and cancelled setup; independent opponent life and commander damage; linked-life corrections; poison thresholds; retained counters; snapshot validation; corrupt profile-slot fallback; bounded Undo/Redo and five-second groups; battery bands; curved touch targets; pooled Undo glyphs; twelve shared watch-face layouts and their real selector; persistent appearance settings, legacy-profile migration and zero-brightness recovery; single-cover fade timing; persistent device identities; keyboard/host/join flows; duplicate and lost packets; rapid-edit coalescing; simultaneous teammate edits; and host/client discovery between separate processes. Screenshots are generated in `build/ui-*.bmp` and `build/simulator-*.bmp`. The separate `tests/firmware_tools_tests.py` checks that the installer rejects altered, incomplete and wrong-device factory backups without accessing hardware.
 
-Commander tabs track incoming damage. Classic, Brawl and Limited tabs track opponents' life. Commander 2HG shares life and poison within your team while keeping incoming commander damage separate by recipient. Desktop side panels are simulator controls; device screens use the same LVGL code. The separate firmware target and current physical validation boundary are documented in [firmware/README.md](firmware/README.md).
+Commander tabs track incoming damage in Single ARCANA. Larger Classic tables show opponents' life in tabs. Commander 2HG shares life and poison within your team while keeping incoming commander damage separate by recipient. The device and simulator share the same LVGL code. See the [firmware build and validation notes](firmware/README.md).
 
 For core-only tests without graphical dependencies:
 

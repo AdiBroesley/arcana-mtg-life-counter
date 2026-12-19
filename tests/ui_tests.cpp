@@ -99,6 +99,12 @@ void checkDeath(const std::string& reason) {
  check(lv_color_eq(lv_obj_get_style_text_color(skull,0),lv_color_white())&&lv_color_eq(lv_obj_get_style_text_color(explanation,0),lv_color_white()),"skull and reason are white");
 }
 void clickAt(int x,int y) {hardware.setTouch({x,y,true});tick(5);hardware.setTouch({x,y,false});tick(5);}
+void swipe(int x,int startY,int endY,int endX) {
+ hardware.setTouch({x,startY,true});tick(5);
+ hardware.setTouch({(x+endX)/2,(startY+endY)/2,true});tick(5);
+ hardware.setTouch({endX,endY,true});tick(5);
+ hardware.setTouch({endX,endY,false});tick(5);
+}
 void holdAt(int x,int y){hardware.setTouch({x,y,true});tick(35);hardware.setTouch({x,y,false});tick(5);}
 void trackers(){app->openTrackers();tick();}
 void rotate(int steps){hardware.rotate(steps);tick();}
@@ -312,12 +318,20 @@ int main() {
   click("New Game");click("SINGLE ARCANA");click(entry.first);check(find(lv_screen_active(),"2-Players"),"noncommander preset defaults to two players");click("Confirm");tick(12);
   check(game.player().life==entry.second&&game.life(2)==entry.second&&!game.commanderWarning(),"preset starts both players at correct HP");
   screenshot((std::string("ui-")+entry.first+"-home.bmp").c_str());
-  click("P2");check(find(lv_screen_active(),"P2 / LIFE")&&!find(lv_screen_active(),"LIMIT 21"),"noncommander opponent menu edits life");
-  rotate(-3);click("+");check(game.life(2)==entry.second-2&&game.player().life==entry.second,"opponent life changes independently");
-  screenshot((std::string("ui-")+entry.first+"-opponent.bmp").c_str());click("Back");
-  ui.goHome();tick();click("P2");check(find(lv_screen_active(),std::to_string(entry.second-2)),"opponent life remains in memory when switching menus");click("Back");
+  auto* p1=find(lv_screen_active(),"P1");auto* p2=find(lv_screen_active(),"P2");
+  check(p1&&p2&&lv_obj_get_y(p1)>180&&lv_obj_get_y(p2)<180&&lv_obj_get_style_transform_rotation(p2,0)==1800,"split dial faces players at opposite ends");
+  clickAt(180,107);check(game.life(2)==entry.second,"tapping a half selects it without editing life");
+  swipe(180,125,89,180);check(game.life(2)==entry.second-3&&game.life(1)==entry.second,"north player can drag toward themselves to reduce their score");
+  swipe(230,206,158,230);check(game.life(1)==entry.second+4&&game.life(2)==entry.second-3,"south drag retains the original player when crossing the divider");
+  rotate(-1);check(game.life(1)==entry.second+3,"wheel edits the selected half");
+  click(LV_SYMBOL_SETTINGS);check(!find(lv_screen_active(),"Watch Face")&&find(lv_screen_active(),"Trackers"),"duel gear keeps trackers and omits Watch Face");
+  click("Trackers");check(find(lv_screen_active(),"POISON"),"duel keeps access to the poison tracker");click(LV_SYMBOL_LEFT);
+  check(game.life(1)==entry.second+3&&game.life(2)==entry.second-3,"duel life persists through settings");
   game.reset();tick();check(game.life(2)==entry.second&&game.player().life==entry.second,"reset restores both starting life totals");
  }
+ game.startNewGame(3,mtg::GameFormat::Classic);ui.goHome();tick(12);
+ click("P2");check(find(lv_screen_active(),"P2 / LIFE"),"larger Classic tables retain separate opponent menus");
+ rotate(-3);click("+");check(game.life(2)==18&&game.life(1)==20,"larger Classic tables still edit opponent life independently");click("Back");
  game.endGame();ui.showStartup();tick();click("New Game");click("SINGLE ARCANA");click("2HG");check(find(lv_screen_active(),"2 Teams / 4P"),"2HG shows team setup");rotate(100);check(find(lv_screen_active(),"6 Teams / 12P"),"team setup clamps at six teams");rotate(-100);check(find(lv_screen_active(),"2 Teams / 4P"),"team setup clamps at two teams");click("Confirm");tick(12);
  check(game.state().playerCount==4&&game.state().poisonLimit==15&&!find(lv_screen_active(),"P2")&&find(lv_screen_active(),"P3")&&find(lv_screen_active(),"P4"),"2HG has fixed teams and enemy-only tabs");
  game.adjustPlayerLife(2,-3);tick();check(game.player().life==37&&game.life(2)==37,"teammates share life");
@@ -355,7 +369,8 @@ int main() {
  click("BOB");check(find(lv_screen_active(),"Synced"),"remote player life is read-only");rotate(5);check(game.player().life==40&&networking.opponents()[0].life==40,"guest cannot edit another player's life");
  wire.incoming.push_back({"remote",networkState(3,true,32)});tick(12);check(find(lv_screen_active(),"32"),"remote life refreshes in player menu");screenshot("ui-multi-opponent.bmp");click("Back");
  click(LV_SYMBOL_SETTINGS);click("New Game");click("Yes");click("SINGLE ARCANA");click("Commander");click("Confirm");check(identity.name()=="ALICE"&&!networking.attached(),"new single game preserves identity and leaves network");
- click(LV_SYMBOL_SETTINGS);click("New Game");click("Yes");click("MULTI ARCANA");check(find(lv_screen_active(),"ALICE"),"name entry remembers saved name");click("CHANGE");check(identity.name()=="ALICE","CHANGE preserves the previously saved name");for(const char* key:{"A","L","I","C","E"})click(key);click("OK");click("Host");click("Classic");click("Confirm");check(networking.hosting()&&find(lv_screen_active(),"Start game"),"host configures a real lobby");click("Start game");check(networking.started()&&find(lv_screen_active(),"P2"),"host starts with one device and displays an open slot");click("P2");check(find(lv_screen_active(),"Open slot"),"unclaimed peer has a clear placeholder screen");click("+");check(networking.opponents()[0].life==21&&game.player().life==20,"host tracks a player without an Arcana");screenshot("ui-open-network-slot.bmp");click("Back");
+ click(LV_SYMBOL_SETTINGS);click("New Game");click("Yes");click("MULTI ARCANA");check(find(lv_screen_active(),"ALICE"),"name entry remembers saved name");click("CHANGE");check(identity.name()=="ALICE","CHANGE preserves the previously saved name");for(const char* key:{"A","L","I","C","E"})click(key);click("OK");click("Host");click("Classic");click("Confirm");check(networking.hosting()&&find(lv_screen_active(),"Start game"),"host configures a real lobby");click("Start game");check(networking.started()&&find(lv_screen_active(),"ALICE")&&find(lv_screen_active(),"P2"),"duel host starts with one device and displays both seats");
+ swipe(180,95,107,180);check(networking.opponents()[0].life==21&&game.player().life==20,"duel host can swipe for a player without an Arcana");screenshot("ui-open-network-slot.bmp");
  wire.incoming.push_back({"visitor",Json{{"v",1},{"t","find"}}.dump()});tick();std::string hostedId;for(const auto& packet:wire.sent){auto value=Json::parse(packet.data);if(value["t"]=="advert")hostedId=value["game"].get<std::string>();}check(!hostedId.empty(),"host advertises its lobby");
  wire.incoming.push_back({"guest",Json{{"v",1},{"t","join"},{"game",hostedId},{"id",std::string(32,'c')},{"name","CAROL"}}.dump()});tick(12);check(find(lv_screen_active(),"CAROL")&&!find(lv_screen_active(),"P2")&&game.player().life==20&&networking.opponents()[0].life==21,"late join replaces the placeholder while preserving tracked HP");screenshot("ui-late-joined-player.bmp");
  for(unsigned design=1;design<mtg::faceDesigns.size();++design){multiUI.setFaceDesign(design);tick(15);check(find(lv_screen_active(),"ALICE")&&find(lv_screen_active(),"CAROL"),"each face keeps the own multiplayer name and named opponents");check(multiUI.faceControlsFit(),"all multiplayer controls fit inside the circle without overlapping");}
@@ -447,6 +462,12 @@ int main() {
   hardware.setBrightness(5);tick(360);life=game.player().life;hardware.rotate(1);hardware.rotate(-1);tick();
   check(game.player().life==life&&!rebootUI.lifeOnlyIdle(),"net-zero physical wheel activity still wakes the minimal face safely");
  }
+ game.startNewGame(2,mtg::GameFormat::Limited);game.adjustPlayerLife(2,-1);rebootUI.goHome();tick(12);
+ hardware.setBrightness(5);tick(360);
+ check(rebootUI.lifeOnlyIdle()&&find(lv_screen_active(),"20")&&find(lv_screen_active(),"19")&&!find(lv_screen_active(),LV_SYMBOL_SETTINGS),"duel Life Only displays both totals on black");
+ swipe(180,89,125,180);check(game.life(2)==19&&!rebootUI.lifeOnlyIdle(),"duel wake protection consumes the whole first swipe");
+ swipe(180,89,125,180);check(game.life(2)==22&&game.life(1)==20,"the next duel swipe adjusts the selected player's score");
+ game.startNewGame(4);rebootUI.goHome();tick(12);
  hardware.setBrightness(50);click(LV_SYMBOL_SETTINGS);click("Display");click("Dim After");rotate(-1000);check(find(lv_screen_active(),"Never"),"zero idle delay is displayed as Never");click("Back");click("Back");click("Back");tick(800);check(!hardware.idle()&&!rebootUI.lifeOnlyIdle(),"Never keeps normal face active");
  lv_deinit();std::cout<<"All round-screen counter interaction checks passed\n";
 }

@@ -22,7 +22,7 @@ public:
  void redo() { handle(Redo,0); }
  void setFaceDesign(unsigned design);
  unsigned faceDesign()const{return faceDesign_;}
- FaceLayout faceLayoutGeometry()const{return redesignedFace(faceDesign_)?activeFaceLayout_:mtg::faceLayout(faceDesign_);}
+ FaceLayout faceLayoutGeometry()const{return redesignedFace(displayFaceDesign())?activeFaceLayout_:mtg::faceLayout(displayFaceDesign());}
  bool faceControlsFit()const;
  bool lifeOnlyIdle()const{return idleLifeView_;}
  struct RenderTrial {unsigned phase;std::uint64_t micros;};
@@ -59,6 +59,13 @@ private:
  void advanceTransition();
  void setContentOpacity(lv_opa_t opacity);
  void buildDial();
+ void buildDuelDial();
+ void refreshDuelDial();
+ void adjustDuelLife(std::int64_t delta);
+ static void duelTouch(lv_event_t* event);
+ bool duelDial()const{return isDuel(game_.state().format,game_.state().playerCount);}
+ bool canChooseFace()const{return game_.state().format==GameFormat::Commander;}
+ unsigned displayFaceDesign()const{return canChooseFace()?faceDesign_:0;}
  void buildTools();
  void buildMultiplayer();
  void refreshMultiplayer();
@@ -116,6 +123,10 @@ private:
  std::size_t ownIndex_=0;
  std::int64_t pending_=1;
  unsigned owner_=2, character_=0, selectedPlayer_=1, draftPlayers_=4;
+ unsigned duelPlayer_=1;
+ int duelTouchY_=0;
+ bool duelTouchActive_=false;
+ std::array<lv_obj_t*,2> duelScores_{},duelNames_{};
  std::array<lv_obj_t*,12> tabValues_{};
  std::string undoCurvedText_;
  bool freezeUndoCaption_=false;

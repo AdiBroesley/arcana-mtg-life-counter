@@ -40,7 +40,12 @@ void AppUI::buildTools() {
   const Action actions[]{AskReset,FlipCoin,RollD20,RequestEnd,OpenDisplay,OpenFaces};
   const ToolIcon icons[]{ToolIcon::Reset,ToolIcon::Coin,ToolIcon::D20,ToolIcon::End,ToolIcon::Brightness,ToolIcon::WatchFace};
   const unsigned colors[]{red,gold,violet,red,teal,0x496c92};
-  for(unsigned i=0;i<6;++i)radialSector(titles[i],i,6,actions[i],0,colors[i],icons[i]);
+  bool showTrackers=duelDial();
+  unsigned count=canChooseFace()||showTrackers?6:5;
+  for(unsigned i=0;i<count;++i){
+   if(i==5&&showTrackers)radialSector("Trackers",i,count,Menu,0,colors[i],ToolIcon::LifeLink);
+   else radialSector(titles[i],i,count,actions[i],0,colors[i],icons[i]);
+  }
  }else if(view_==View::Display) {
   const auto& settings=profile_->displaySettings();
   radialSector("Brightness",0,5,OpenBrightness,0,teal,ToolIcon::Brightness);

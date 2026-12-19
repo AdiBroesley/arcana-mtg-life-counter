@@ -20,6 +20,9 @@ const char* formatName(GameFormat format) {
 }
 std::int64_t startingLife(GameFormat format) {return format==GameFormat::Commander||format==GameFormat::TwoHeadedGiant?40:format==GameFormat::Brawl?25:20;}
 bool usesCommanderDamage(GameFormat format) {return format==GameFormat::Commander||format==GameFormat::TwoHeadedGiant;}
+bool isDuel(GameFormat format,unsigned players) {
+ return players==2&&(format==GameFormat::Classic||format==GameFormat::Brawl||format==GameFormat::Limited);
+}
 const char* counterName(Counter counter) {
  static const char* names[]{"POISON", "ENERGY", "EXPERIENCE", "RAD", "STORM", "CUSTOM", "TREASURES", "SHIELD"};
  const auto i=static_cast<unsigned>(counter); return i<counterCount ? names[i] : "COUNTER";
@@ -81,6 +84,11 @@ std::string GameState::recentUndoLabel(std::uint64_t now) const {
   return value>=old?"+"+std::to_string(static_cast<std::uint64_t>(value)-static_cast<std::uint64_t>(old)):
    "-"+std::to_string(static_cast<std::uint64_t>(old)-static_cast<std::uint64_t>(value));
  };
+ if(isDuel(state_.format,state_.playerCount)&&it->before.opponentLife[0]!=state_.opponentLife[0]){
+  if(before.life==after.life&&before.counters==after.counters)
+   return "Undo P2 "+delta(it->before.opponentLife[0],state_.opponentLife[0]);
+  return "Undo "+std::to_string(static_cast<unsigned>(recent_.end()-it))+" edits";
+ }
  if(before.life!=after.life && before.counters==after.counters)return "Undo "+delta(before.life,after.life);
  if(before.life==after.life) {
   unsigned changed=0,index=0;for(unsigned i=0;i<counterCount;++i)if(before.counters[i]!=after.counters[i]){++changed;index=i;}

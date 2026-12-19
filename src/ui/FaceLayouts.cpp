@@ -48,7 +48,7 @@ bool AppUI::redesignedLifeHoldValid()const{
  return true;
 }
 bool AppUI::faceControlsFit()const{
- if(!redesignedFace(faceDesign_)||view_!=View::Home||selectedPlayer_!=1)return true;
+ if(!redesignedFace(displayFaceDesign())||view_!=View::Home||selectedPlayer_!=1)return true;
  lv_obj_update_layout(screen_);
  for(auto* obj:layoutControls_)if(!faceRectInside(localRect(obj,screen_)))return false;
  for(std::size_t i=2;i<layoutControls_.size();++i)for(std::size_t j=i+1;j<layoutControls_.size();++j)
@@ -210,12 +210,12 @@ void AppUI::refreshFaceLayout(){
 }
 void AppUI::buildIdleDial(){
  for(unsigned side=0;side<2;++side){auto* half=box(screen_,180*side,0,180,360,0);lv_obj_set_style_bg_opa(half,0,0);lv_obj_set_style_radius(half,0,0);bindings_.push_back({this,side?Plus:Minus,side});lv_obj_add_event_cb(half,lifeTouch,LV_EVENT_ALL,&bindings_.back());}
- value_=label(screen_,"",0,0,0,&mana_life_digits,faceDesigns[faceDesign_].ink);
+ value_=label(screen_,"",0,0,0,&mana_life_digits,faceDesigns[displayFaceDesign()].ink);
 }
 void AppUI::refreshIdleDial(){
  auto number=std::to_string(game_.player().life);FaceRect r{34,116,292,128};const lv_font_t* font=&tab_font;
  for(const auto* candidate:{&mana_life_digits,&life_digits,&lv_font_montserrat_48,&lv_font_montserrat_32,&lv_font_montserrat_20,&tab_font})if(candidate->line_height<=r.h-2&&lv_text_get_width(number.c_str(),static_cast<uint32_t>(number.size()),candidate,0)<=r.w-6){font=candidate;break;}
- fitText(value_,number,r,font,faceDesigns[faceDesign_].ink,1);
+ fitText(value_,number,r,font,faceDesigns[displayFaceDesign()].ink,1);
 }
 
 }

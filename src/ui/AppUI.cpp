@@ -73,7 +73,7 @@ void AppUI::navigate(View view) {if((view_==View::DimDelay||view_==View::IdleBri
 void AppUI::beginArcanaSelection(View returnTo){arcanaReturn_=returnTo;hostPending_=false;navigate(View::ArcanaMode);}
 void AppUI::beginFormatSelection(View returnTo) {formatReturn_=returnTo;draftFormat_=game_.state().format;draftPlayers_=draftFormat_==GameFormat::Commander||draftFormat_==GameFormat::TwoHeadedGiant?4:2;navigate(View::FormatSelect);}
 void AppUI::requestNewGame() {if(game_.state().active){formatReturn_=View::Home;navigate(View::ResetConfirm);}else beginArcanaSelection(View::Startup);}
-void AppUI::goHome() {selectedPlayer_=1;navigate(game_.state().active?View::Home:View::Startup);}
+void AppUI::goHome() {selectedPlayer_=duelPlayer_=1;navigate(game_.state().active?View::Home:View::Startup);}
 void AppUI::selectPlayer(unsigned player) {
  if(player<1 || player>(networkFace()?multiplayer_->opponents().size()+1:game_.state().playerCount))return;
  selectedPlayer_=player;
@@ -95,7 +95,7 @@ void AppUI::handle(Action action,std::uint32_t arg) {
   case ToggleLifeOnly:{auto value=profile_->displaySettings();value.lifeOnly=!value.lifeOnly;applyDisplaySettings(value);rebuild_=true;break;}
   case ToggleWakeProtection:{auto value=profile_->displaySettings();value.wakeProtection=!value.wakeProtection;applyDisplaySettings(value);rebuild_=true;break;}
 
-  case OpenFaces:facePage_=faceDesign_/4;navigate(View::FaceSelect);break;
+  case OpenFaces:if(canChooseFace()){facePage_=faceDesign_/4;navigate(View::FaceSelect);}break;
   case FacePage:facePage_=arg;navigate(View::FaceSelect);break;
   case ChooseFace:if(profile_->setFaceDesign(arg))setFaceDesign(arg);else {notice_=profile_->error();rebuild_=true;}break;
   case ContactLink:contactLink_=arg;navigate(View::ContactCode);break;
@@ -127,7 +127,7 @@ void AppUI::handle(Action action,std::uint32_t arg) {
   case ChooseShortcut:game_.setShortcut(pickerSide_,static_cast<Counter>(arg));goHome();break;
   case RecentUndo:game_.undoRecent(lv_tick_get());break;
   case OpenBrightness:navigate(View::Brightness);break;
-  case ToolBack:if(view_==View::Brightness||view_==View::DimDelay||view_==View::IdleBrightness){navigate(View::Display);break;}if(view_==View::Connection){navigate(View::HostJoin);break;}if(view_==View::ContactCode){navigate(View::About);break;}if(view_==View::About){navigate(View::Startup);break;}if(view_==View::Updates||view_==View::WifiSetup){if(updates_)updates_->cancel();navigate(view_==View::WifiSetup?View::Updates:informationReturn_);break;}if(view_==View::ArcanaMode){navigate(arcanaReturn_);break;}if(view_==View::NameSetup){navigate(View::ArcanaMode);break;}if(view_==View::HostJoin){nameDraft_=profile_->name();navigate(View::NameSetup);break;}if(view_==View::BrowseGames){if(multiplayer_)multiplayer_->leave();navigate(View::HostJoin);break;}if(view_==View::NetworkLobby){if(multiplayer_)multiplayer_->leave();game_.endGame();navigate(View::HostJoin);break;}if(view_==View::FormatSelect){navigate(formatReturn_);break;}if(view_==View::PlayerSetup){navigate(View::FormatSelect);break;}if(view_==View::Gear||view_==View::CounterPicker)goHome();else if(view_==View::EndConfirm)navigate(endReturn_);else navigate(View::Gear);break;
+  case ToolBack:if(view_==View::Brightness||view_==View::DimDelay||view_==View::IdleBrightness){navigate(View::Display);break;}if(view_==View::Connection){navigate(View::HostJoin);break;}if(view_==View::ContactCode){navigate(View::About);break;}if(view_==View::About){navigate(View::Startup);break;}if(view_==View::Updates||view_==View::WifiSetup){if(updates_)updates_->cancel();navigate(view_==View::WifiSetup?View::Updates:informationReturn_);break;}if(view_==View::ArcanaMode){navigate(arcanaReturn_);break;}if(view_==View::NameSetup){navigate(View::ArcanaMode);break;}if(view_==View::HostJoin){nameDraft_=profile_->name();navigate(View::NameSetup);break;}if(view_==View::BrowseGames){if(multiplayer_)multiplayer_->leave();navigate(View::HostJoin);break;}if(view_==View::NetworkLobby){if(multiplayer_)multiplayer_->leave();game_.endGame();navigate(View::HostJoin);break;}if(view_==View::FormatSelect){navigate(formatReturn_);break;}if(view_==View::PlayerSetup){navigate(View::FormatSelect);break;}if(view_==View::Gear&&duelDial()){navigate(View::Home);break;}if(view_==View::Gear||view_==View::CounterPicker)goHome();else if(view_==View::EndConfirm)navigate(endReturn_);else navigate(View::Gear);break;
   case OpenGear:navigate(View::Gear);break;
   case AskReset:formatReturn_=View::Gear;navigate(View::ResetConfirm);break;
   case ResetYes:beginArcanaSelection(formatReturn_);break;
@@ -136,7 +136,7 @@ void AppUI::handle(Action action,std::uint32_t arg) {
   case RollD20:starterRoll_=rollStarter(game_.state().format==GameFormat::TwoHeadedGiant?game_.state().playerCount/2:game_.state().playerCount,random_);navigate(View::RollResult);break;
   case NewGame:if(updates_)updates_->cancel();beginArcanaSelection(View::Startup);break;
   case ChooseFormat:if(arg<static_cast<unsigned>(GameFormat::Count)){draftFormat_=static_cast<GameFormat>(arg);draftPlayers_=draftFormat_==GameFormat::Commander||draftFormat_==GameFormat::TwoHeadedGiant?4:2;navigate(View::PlayerSetup);}break;
-  case ConfirmPlayers:if(hostPending_){if(multiplayer_&&multiplayer_->host(draftFormat_,draftPlayers_)){hostPending_=false;navigate(View::NetworkLobby);}else notice_=multiplayer_?multiplayer_->error():"Network unavailable";}else {if(multiplayer_&&multiplayer_->attached())multiplayer_->leave();if(game_.startNewGame(draftPlayers_,draftFormat_)){subtractLife_=true;selectPlayer(1);}}break;
+  case ConfirmPlayers:if(hostPending_){if(multiplayer_&&multiplayer_->host(draftFormat_,draftPlayers_)){hostPending_=false;navigate(View::NetworkLobby);}else notice_=multiplayer_?multiplayer_->error():"Network unavailable";}else {if(multiplayer_&&multiplayer_->attached())multiplayer_->leave();if(game_.startNewGame(draftPlayers_,draftFormat_)){subtractLife_=true;duelPlayer_=1;selectPlayer(1);}}break;
   case SelectPlayer:selectPlayer(arg);break;
   case CloseDial:if(view_==View::CoinResult||view_==View::RollResult)navigate(View::Gear);else selectPlayer(1);break;
   case ToggleRecipient: {
@@ -213,6 +213,7 @@ void AppUI::adjust(std::int64_t delta) {
   case View::ContactCode:case View::About:case View::Updates:case View::WifiSetup:case View::Startup:case View::ArcanaMode:case View::NameSetup:case View::Connection:case View::HostJoin:case View::BrowseGames:case View::NetworkLobby:case View::FormatSelect:case View::EndConfirm:break;
   case View::PlayerSetup:if(draftFormat_==GameFormat::TwoHeadedGiant)draftPlayers_=2*static_cast<unsigned>(std::clamp<std::int64_t>(draftPlayers_/2+std::clamp<std::int64_t>(delta,-6,6),2,6));else if(draftFormat_==GameFormat::Commander||draftFormat_==GameFormat::Classic)draftPlayers_=static_cast<unsigned>(std::clamp<std::int64_t>(draftPlayers_+std::clamp<std::int64_t>(delta,-6,6),2,6));break;
   case View::Home:
+   if(duelDial()){adjustDuelLife(delta);return;}
    if(selectedPlayer_==1)ok=game_.adjustLife(delta);
    else if(networkFace()){auto peers=multiplayer_->opponents();if(selectedPlayer_-2<peers.size()&&peers[selectedPlayer_-2].id.empty())ok=multiplayer_->adjustOpenSeat(peers[selectedPlayer_-2].seat,delta);break;}
    else if(!usesCommanderDamage(game_.state().format))ok=game_.adjustPlayerLife(selectedPlayer_,delta);
@@ -235,6 +236,13 @@ void AppUI::adjust(std::int64_t delta) {
  }
  notice_=ok?"":"Limit reached";
 }
+void AppUI::adjustDuelLife(std::int64_t delta) {
+ if(networkFace()&&duelPlayer_==2){
+  if(!multiplayer_->canEditDuelOpponent())notice_="Update host to edit this side";
+  else notice_=multiplayer_->adjustDuelOpponent(delta)?"":"Limit reached";
+ }else notice_=game_.adjustPlayerLife(duelPlayer_,delta)?"":"Limit reached";
+ refreshDirty_=true;
+}
 void AppUI::build() {
  transitionActive_=false;
  lv_obj_clean(screen_);bindings_.clear();tabEdgePoints_.clear();
@@ -242,6 +250,7 @@ void AppUI::build() {
  updateButton_=newGameButton_=nullptr;
  setupQr_=nullptr;setupQrPayload_.clear();
  layoutLifeTargets_.fill(nullptr);layoutControls_.clear();
+ duelTouchActive_=false;duelScores_.fill(nullptr);duelNames_.fill(nullptr);
  undoCurvedText_.clear();undoArc_=nullptr;battery_=nullptr;brightnessSlider_=nullptr;batteryState_=-2;
  recipientLabel_=nullptr;lifeMarker_=lifeRight_=value_=detail_=hint_=aux_=status_=poison_=damage_=scroll_=apply_=mode_=undo_=redo_=nullptr;
  tabValues_.fill(nullptr);

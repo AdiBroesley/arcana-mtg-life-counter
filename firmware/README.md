@@ -1,5 +1,7 @@
 # ARCANA on Guition JC3636K718
 
+**v0.17.5** adds the north/south split dial for two-player Classic, Brawl and Limited. Both scores can be adjusted by swiping, with settings in the center. Install [v0.17.5](https://github.com/michaelDengl/arcana-mtg-life-counter/releases/tag/v0.17.5) through the knob's **Update** menu.
+
 **v0.17.4** refreshes the artwork for Cinder & Hex on the fourth **Gear > Watch Face** page. Install [v0.17.4](https://github.com/michaelDengl/arcana-mtg-life-counter/releases/tag/v0.17.4) through the knob's **Update** menu.
 
 **v0.17.3** added After Dark and Cinder & Hex. Both use static RGB565 art embedded in the firmware. The watch-face choice persists alongside existing display settings.

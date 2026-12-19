@@ -7,6 +7,7 @@ enum class GameFormat : unsigned { Commander, Classic, TwoHeadedGiant, Brawl, Li
 const char* formatName(GameFormat format);
 std::int64_t startingLife(GameFormat format);
 bool usesCommanderDamage(GameFormat format);
+bool isDuel(GameFormat format,unsigned players);
 enum class Counter : unsigned { Poison, Energy, Experience, Rad, Spells, Custom, Treasure, Shield, Count };
 constexpr unsigned counterCount = static_cast<unsigned>(Counter::Count);
 const char* counterName(Counter counter);

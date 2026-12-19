@@ -45,6 +45,13 @@ void lifeSegments(lv_obj_t* screen) {
   auto* segment=arc(halves[side],216,0,from,to,side?teal:red,4);lv_obj_set_x(segment,side?-108:0);
  }
 }
+constexpr unsigned duelColors[]{0x63e4df,0xc2a9ff};
+constexpr int duelScoreY[]{253,107};
+void faceNorth(lv_obj_t* obj) {
+ lv_obj_set_style_transform_pivot_x(obj,lv_pct(50),0);
+ lv_obj_set_style_transform_pivot_y(obj,lv_pct(50),0);
+ lv_obj_set_style_transform_rotation(obj,1800,0);
+}
 
 }
 void AppUI::dialFrame() {
@@ -124,8 +131,9 @@ void AppUI::refreshLifecycle() {
  if(view_==View::PlayerSetup){text(value_,draftFormat_==GameFormat::TwoHeadedGiant?std::to_string(draftPlayers_/2)+" Teams / "+std::to_string(draftPlayers_)+"P":std::to_string(draftPlayers_)+"-Players");if(hint_)text(hint_,notice_);}
 }
 void AppUI::buildDial() {
+ if(duelDial()){buildDuelDial();return;}
  if(idleLifeView_){buildIdleDial();return;}
- if(selectedPlayer_==1&&redesignedFace(faceDesign_)){buildFaceLayout();return;}
+ if(selectedPlayer_==1&&redesignedFace(displayFaceDesign())){buildFaceLayout();return;}
  if(selectedPlayer_==1)playerTabs();
  if(selectedPlayer_==1) {
   counterRockers();
@@ -174,7 +182,7 @@ void AppUI::buildDial() {
   lv_obj_add_flag(undo_,LV_OBJ_FLAG_ADV_HITTEST);lv_obj_add_event_cb(undo_,undoSectorHit,LV_EVENT_HIT_TEST,this);
   auto* undoText=lv_obj_get_child(undo_,0);lv_obj_set_align(undoText,LV_ALIGN_TOP_LEFT);lv_obj_set_pos(undoText,85,302);lv_obj_set_size(undoText,156,18);
   lv_obj_set_style_text_opa(undoText,0,0);
-  if(faceDesign_)decorateFaceConcept();
+  if(displayFaceDesign())decorateFaceConcept();
  }else {
   if(networkFace()||!usesCommanderDamage(game_.state().format)) {
    bool open=networkFace()&&multiplayer_->opponents()[selectedPlayer_-2].id.empty();bool editable=!networkFace()||(open&&multiplayer_->hosting());
@@ -199,9 +207,125 @@ void AppUI::buildDial() {
 
  }
 }
+void AppUI::buildDuelDial() {
+ if(!idleLifeView_){
+  arc(screen_,342,9,0,180,0x102c37,171);
+  arc(screen_,342,9,180,360,0x261e3c,171);
+  auto* divider=box(screen_,10,179,340,2,0x42506c);
+  lv_obj_remove_flag(divider,LV_OBJ_FLAG_CLICKABLE);
+ }
+
+ bool network=networkFace();
+ auto peers=network?multiplayer_->opponents():std::vector<NetworkPlayer>{};
+ for(unsigned side=0;side<2;++side){
+  bool north=side==1;
+  auto* target=box(screen_,0,north?0:180,360,180);
+  lv_obj_set_style_bg_opa(target,LV_OPA_TRANSP,0);
+  lv_obj_set_style_radius(target,0,0);
+  lv_obj_add_flag(target,LV_OBJ_FLAG_ADV_HITTEST);
+  lv_obj_add_flag(target,LV_OBJ_FLAG_PRESS_LOCK);
+  bindings_.push_back({this,NoAction,side+1});
+  lv_obj_add_event_cb(target,duelTouch,LV_EVENT_ALL,&bindings_.back());
+
+  duelScores_[side]=label(screen_,"",104,0,152,&lv_font_montserrat_48);
+  if(north)faceNorth(duelScores_[side]);
+  if(idleLifeView_)continue;
+  std::string name=side?(peers.empty()?"P2":peers.front().name):(network?profile_->name():"P1");
+  duelNames_[side]=label(screen_,name,114,north?141:203,132,&lv_font_montserrat_14,duelColors[side]);
+  if(north)faceNorth(duelNames_[side]);
+  if(!north||!network||multiplayer_->canEditDuelOpponent()){
+   int x=north?77:261,centerY=duelScoreY[side];
+   label(screen_,LV_SYMBOL_UP,x,centerY-29,22,&lv_font_montserrat_20,duelColors[side]);
+   label(screen_,LV_SYMBOL_DOWN,x,centerY+7,22,&lv_font_montserrat_20,duelColors[side]);
+  }
+ }
+ if(idleLifeView_)return;
+
+ auto* gear=button(screen_,LV_SYMBOL_SETTINGS,158,158,44,44,OpenGear);
+ lv_obj_set_style_radius(gear,LV_RADIUS_CIRCLE,0);
+ lv_obj_set_style_pad_all(gear,0,0);
+ lv_obj_set_style_border_color(gear,lv_color_hex(violet),0);
+ auto* glyph=lv_obj_get_child(gear,0);
+ lv_obj_set_style_text_font(glyph,&lv_font_montserrat_32,0);
+ lv_obj_set_width(glyph,LV_SIZE_CONTENT);
+ lv_obj_set_height(glyph,LV_SIZE_CONTENT);
+ lv_obj_center(glyph);
+
+ status_=label(screen_,"",85,315,190,&tab_font,ink);
+ undo_=button(screen_,"Undo",27,164,122,31,RecentUndo);
+ battery_=box(screen_,270,173,26,14,background);
+ lv_obj_set_style_bg_opa(battery_,LV_OPA_TRANSP,0);
+ lv_obj_remove_flag(battery_,LV_OBJ_FLAG_CLICKABLE);
+}
+void AppUI::duelTouch(lv_event_t* event) {
+ auto* binding=static_cast<Binding*>(lv_event_get_user_data(event));
+ auto& ui=*binding->ui;
+ auto code=lv_event_get_code(event);
+ if(code==LV_EVENT_HIT_TEST){
+  auto* hit=static_cast<lv_hit_test_info_t*>(lv_event_get_param(event));
+  lv_area_t area;lv_obj_get_coords(ui.screen_,&area);
+  int x=hit->point->x-area.x1-180,y=hit->point->y-area.y1-180;
+  hit->res=x*x+y*y<=174*174;
+  return;
+ }
+ if(code==LV_EVENT_PRESS_LOST||!ui.hardware_.powered()){
+  ui.duelTouchActive_=false;
+  return;
+ }
+ if(ui.view_!=View::Home||!ui.duelDial())return;
+ if(code==LV_EVENT_PRESSED){
+  ui.duelPlayer_=binding->arg;
+  ui.duelTouchY_=ui.hardware_.touch().y;
+  ui.duelTouchActive_=true;
+  ui.notice_.clear();
+  ui.refreshDirty_=true;
+ }else if(ui.duelTouchActive_&&(code==LV_EVENT_PRESSING||code==LV_EVENT_RELEASED)){
+  constexpr int pixelsPerLife=12;
+  int movement=(ui.hardware_.touch().y-ui.duelTouchY_)/pixelsPerLife;
+  if(movement){
+   ui.duelTouchY_+=movement*pixelsPerLife;
+   ui.game_.setActionTime(lv_tick_get());
+   ui.adjustDuelLife(ui.duelPlayer_==2?movement:-movement);
+  }
+  if(code==LV_EVENT_RELEASED)ui.duelTouchActive_=false;
+ }
+}
+void AppUI::refreshDuelDial() {
+ auto opponentLife=game_.life(2);
+ if(networkFace()){
+  auto peers=multiplayer_->opponents();
+  if(!peers.empty())opponentLife=peers.front().life;
+ }
+ std::int64_t scores[]{game_.life(1),opponentLife};
+ for(unsigned side=0;side<2;++side){
+  auto value=std::to_string(scores[side]);
+  auto* score=duelScores_[side];
+  const lv_font_t* font=&tab_font;
+  for(const auto* candidate:{&life_digits,&lv_font_montserrat_48,&lv_font_montserrat_32,&lv_font_montserrat_20,&lv_font_montserrat_14}){
+   if(lv_text_get_width(value.c_str(),value.size(),candidate,0)<=148){font=candidate;break;}
+  }
+  textFont(score,font);
+  lv_obj_set_height(score,font->line_height);
+  lv_obj_set_y(score,duelScoreY[side]-font->line_height/2);
+  text(score,value);
+  if(idleLifeView_)continue;
+  textColor(score,lv_color_hex(scores[side]<=0?red:ink));
+  textColor(duelNames_[side],lv_color_hex(side+1==duelPlayer_?duelColors[side]:ink));
+ }
+ if(idleLifeView_)return;
+ refreshBattery();
+ std::string status=notice_;
+ if(status.empty()&&game_.poisonWarning())status="POISON LIMIT REACHED";
+ if(status.empty()&&networkFace())status=multiplayer_->error();
+ text(status_,status);
+ auto undo=game_.recentUndoLabel(lv_tick_get());
+ undoCurvedText_=undo.empty()?"Undo":undo;
+ text(lv_obj_get_child(undo_,0),undoCurvedText_);
+ if(undo.empty())lv_obj_add_state(undo_,LV_STATE_DISABLED);else lv_obj_remove_state(undo_,LV_STATE_DISABLED);
+}
 bool AppUI::lifeHoldPositionValid() const {
  if(idleLifeView_){auto point=hardware_.touch();lv_area_t area;lv_obj_get_coords(screen_,&area);int x=point.x-area.x1,y=point.y-area.y1;return (x-180)*(x-180)+(y-180)*(y-180)<=176*176&&(lifeHoldSign_>0?x>=180:x<180);}
- if(redesignedFace(faceDesign_))return redesignedLifeHoldValid();
+ if(redesignedFace(displayFaceDesign()))return redesignedLifeHoldValid();
  auto point=hardware_.touch();lv_area_t area;lv_obj_get_coords(screen_,&area);
  int x=point.x-area.x1,y=point.y-area.y1,dx=x-180,dy=y-190;
  return dx*dx+dy*dy<=108*108 && dx*dx+dy*dy>23*23 && (lifeHoldSign_>0?x>=180:x<180);
@@ -398,11 +522,12 @@ void AppUI::refreshBattery() {
  if(state<0)part(9,6,6,1,muted);
 }
 void AppUI::refreshDial() {
+ if(duelDial()){refreshDuelDial();return;}
  if(idleLifeView_){refreshIdleDial();return;}
  refreshBattery();
  refreshTabs();
  if(selectedPlayer_==1) {
-  if(redesignedFace(faceDesign_)){refreshFaceLayout();return;}
+  if(redesignedFace(displayFaceDesign())){refreshFaceLayout();return;}
   auto number=std::to_string(game_.player().life);if(game_.player().life>=0 && number.size()<2)number="0"+number;auto split=(number.size()+1)/2;
   auto left=number.substr(0,split),right=number.substr(split);auto longest=std::max(left.size(),right.size());
   const auto* font=longest<=1?&life_digits:longest<=2?&lv_font_montserrat_48:longest<=3?&lv_font_montserrat_32:longest<=6?&lv_font_montserrat_20:&lv_font_montserrat_14;
@@ -430,7 +555,7 @@ void AppUI::refreshDial() {
     auto* badge=lv_obj_get_parent(count);lv_obj_set_width(badge,width);lv_obj_set_x(badge,(side?345:56)-width);lv_obj_set_width(count,width-4);lv_obj_center(count);
    }
   }
-  if(faceDesign_)refreshFaceConcept();
+  if(displayFaceDesign())refreshFaceConcept();
  }else {
   if(networkFace()){auto others=multiplayer_->opponents();if(selectedPlayer_-2<others.size())number(value_,std::to_string(others[selectedPlayer_-2].life));return;}
   if(!usesCommanderDamage(game_.state().format)){number(value_,std::to_string(game_.life(selectedPlayer_)));lv_obj_set_style_text_color(value_,lv_color_hex(game_.life(selectedPlayer_)<=0?red:ink),0);return;}
