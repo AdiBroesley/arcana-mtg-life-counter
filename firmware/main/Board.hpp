@@ -29,6 +29,8 @@ public:
  void tickRing();
  void pollIdle();
  void diagnoseRing(char command);
+ // Launcher firmware: drop input meant for the launcher before an app starts.
+ void discardPendingInput();
  void prepareInput();
  void waitForActivity(unsigned milliseconds);
  bool touchHeld()const{return (sampledTouch_.load()&(1u<<18))!=0;}

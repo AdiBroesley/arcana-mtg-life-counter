@@ -127,6 +127,11 @@ std::int64_t Board::takeRotation(){
  if(deliver)rotationConsumedAt_=batch.sampledAt;
  return deliver?batch.delta:0;
 }
+void Board::discardPendingInput(){
+ portENTER_CRITICAL(&knobMux_);rotation_.take();portEXIT_CRITICAL(&knobMux_);
+ xQueueReset(touchEvents_);touch_={};rawTouchDown_=false;
+ lv_indev_reset(nullptr,nullptr);
+}
 void Board::rotationApplied(bool accepted){
  // Render an accepted wheel edit on the next handler call instead of waiting
  // for the normal 33 ms refresh timer. Idle redraws remain disabled.
