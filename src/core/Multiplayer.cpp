@@ -10,13 +10,21 @@ namespace mtg {
 namespace {
 using Json=nlohmann::json;
 bool add(std::int64_t a,std::int64_t b,std::int64_t& out){if((b>0&&a>INT64_MAX-b)||(b<0&&a<INT64_MIN-b))return false;out=a+b;return true;}
+bool validEdit(std::int64_t delta){return delta>=-1000000&&delta<=1000000;}
 std::int64_t number(const Json& value){if(!value.is_number_integer()||(value.is_number_unsigned()&&value.get<std::uint64_t>()>INT64_MAX))throw 1;return value.get<std::int64_t>();}
 bool identity(const std::string& id){return id.size()==32&&id.find_first_not_of("0123456789abcdef")==std::string::npos;}
 }
 void Multiplayer::rememberLocal(){localLife_=game_.player().life;localCounters_=game_.player().counters;}
 std::vector<NetworkPlayer> Multiplayer::players()const{std::vector<NetworkPlayer> result;for(const auto& p:players_)if(!p.id.empty())result.push_back(p);return result;}
 std::vector<NetworkPlayer> Multiplayer::opponents()const{
- std::vector<NetworkPlayer> result;for(const auto& p:players_)if(p.id!=profile_.id()){auto copy=p;if(copy.id.empty())copy.name="P"+std::to_string(result.size()+2);result.push_back(copy);}return result;
+ std::vector<NetworkPlayer> result;
+ for(const auto& p:players_)if(p.id!=profile_.id()){
+  auto copy=p;
+  if(copy.id.empty())copy.name="P"+std::to_string(result.size()+2);
+  if(!hosting_&&canEditDuelOpponent())for(const auto& command:pending_)add(copy.life,command.opponentLife,copy.life);
+  result.push_back(std::move(copy));
+ }
+ return result;
 }
 
 bool Multiplayer::host(GameFormat format,unsigned seats){
@@ -52,6 +60,16 @@ bool Multiplayer::adjustOpenSeat(unsigned seat,std::int64_t delta){
  publish();Command command{};command.seq=players_[seat-1].ack+1;command.life=delta;
  if(!apply(players_[seat-1],command))return false;reconcile();broadcast();return true;
 }
+bool Multiplayer::adjustDuelOpponent(std::int64_t delta){
+ if(!canEditDuelOpponent()||!delta||!validEdit(delta))return false;
+ auto other=opponents();std::int64_t next;
+ if(other.size()!=1||!add(other.front().life,delta,next))return false;
+ publish();
+ Command command{};command.opponentLife=delta;
+ if(!submit(command))return false;
+ if(!hosting_)++revision_;
+ return true;
+}
 
 void Multiplayer::leave(){
  if(!gameId_.empty()){
@@ -59,14 +77,16 @@ void Multiplayer::leave(){
   if(hosting_){for(const auto& p:players_)if(!p.endpoint.empty())transport_.send(p.endpoint,message.dump());}
   else if(!hostEndpoint_.empty())transport_.send(hostEndpoint_,message.dump());
  }
- transport_.stopNetwork();lastCommandSent_=0;gameId_.clear();players_.clear();lobbies_.clear();pending_.clear();hosting_=connected_=started_=scanning_=joiningNetwork_=rejoinNeeded_=false;hostEndpoint_.clear();error_.clear();++revision_;
+ transport_.stopNetwork();lastCommandSent_=0;gameId_.clear();players_.clear();lobbies_.clear();pending_.clear();hosting_=connected_=started_=scanning_=joiningNetwork_=rejoinNeeded_=hostDuelEdits_=false;hostEndpoint_.clear();error_.clear();++revision_;
 }
 bool Multiplayer::apply(NetworkPlayer& player,const Command& command){
  if(command.seq!=player.ack+1)return false;
- if(command.life>1000000||command.life< -1000000)return false;
- for(auto delta:command.counters)if(delta>1000000||delta< -1000000)return false;
+ if(!validEdit(command.life)||!validEdit(command.opponentLife))return false;
+ if(command.opponentLife&&(!isDuel(format_,capacity_)||players_.size()!=2))return false;
+ for(auto delta:command.counters)if(!validEdit(delta))return false;
  auto changed=players_;for(auto& p:changed){bool shared=format_==GameFormat::TwoHeadedGiant&&(p.seat-1)/2==(player.seat-1)/2;
   if(p.seat==player.seat||shared){if(!add(p.life,command.life,p.life))return false;}
+  else if(command.opponentLife&&!add(p.life,command.opponentLife,p.life))return false;
   for(unsigned c=0;c<counterCount;++c)if(p.seat==player.seat||(shared&&c==0)){if(!add(p.counters[c],command.counters[c],p.counters[c])||p.counters[c]<0)return false;}
   if(p.seat==player.seat){p.ack=command.seq;p.seen=now_;p.online=!p.id.empty();}
  }
@@ -76,18 +96,28 @@ void Multiplayer::publish(){
  if(!connected_||!started_)return;
  auto life=game_.player().life;auto counters=game_.player().counters;
  if(life==localLife_&&counters==localCounters_)return;
- Command command{};command.seq=sequence_+1;
+ Command command{};
  // The transport bounds one edit; large local changes stay visible as an error rather than overflowing.
- auto difference=[](std::int64_t current,std::int64_t before,std::int64_t& result){if((before<0&&current>INT64_MAX+before)||(before>0&&current<INT64_MIN+before))return false;result=current-before;return result>=-1000000&&result<=1000000;};
+ auto difference=[](std::int64_t current,std::int64_t before,std::int64_t& result){if((before<0&&current>INT64_MAX+before)||(before>0&&current<INT64_MIN+before))return false;result=current-before;return validEdit(result);};
  if(!difference(life,localLife_,command.life)){error_="Network edit too large";return;}
  for(unsigned c=0;c<counterCount;++c)if(!difference(counters[c],localCounters_[c],command.counters[c])){error_="Network edit too large";return;}
- if(hosting_){auto it=std::find_if(players_.begin(),players_.end(),[&](const auto& p){return p.id==profile_.id();});if(it==players_.end()||!apply(*it,command)){error_="Network edit rejected";return;}}
+ if(submit(command))rememberLocal();
+}
+bool Multiplayer::submit(Command command){
+ command.seq=sequence_+1;
+ if(hosting_){auto it=std::find_if(players_.begin(),players_.end(),[&](const auto& p){return p.id==profile_.id();});if(it==players_.end()||!apply(*it,command)){error_="Network edit rejected";return false;}}
  else{
   // Only the front command can be in flight. Merge bursts into one unsent command.
-  if(pending_.size()>=2){auto merged=pending_.back();if(!add(merged.life,command.life,merged.life)||merged.life>1000000||merged.life< -1000000){error_="Network edit too large";return;}for(unsigned c=0;c<counterCount;++c)if(!add(merged.counters[c],command.counters[c],merged.counters[c])||merged.counters[c]>1000000||merged.counters[c]< -1000000){error_="Network edit too large";return;}pending_.back()=merged;rememberLocal();return;}
+  if(pending_.size()>=2){
+   auto merge=[](std::int64_t& total,std::int64_t delta){return add(total,delta,total)&&validEdit(total);};
+   auto merged=pending_.back();
+   if(!merge(merged.life,command.life)||!merge(merged.opponentLife,command.opponentLife)){error_="Network edit too large";return false;}
+   for(unsigned c=0;c<counterCount;++c)if(!merge(merged.counters[c],command.counters[c])){error_="Network edit too large";return false;}
+   pending_.back()=merged;return true;
+  }
   pending_.push_back(command);
  }
- sequence_=command.seq;rememberLocal();if(hosting_)broadcast();
+ sequence_=command.seq;if(hosting_)broadcast();return true;
 }
 void Multiplayer::reconcile(){
  auto it=std::find_if(players_.begin(),players_.end(),[&](const auto& p){return p.id==profile_.id();});if(it==players_.end())return;
@@ -98,7 +128,9 @@ void Multiplayer::reconcile(){
 void Multiplayer::broadcast(){
  lastSend_=now_;
  Json members=Json::array();for(const auto& p:players_)members.push_back({{"id",p.id},{"name",p.name},{"seat",p.seat},{"life",p.life},{"counters",p.counters},{"ack",p.ack},{"online",p.online}});
- auto data=Json{{"v",1},{"t","state"},{"game",gameId_},{"seq",++stateSequence_},{"format",static_cast<unsigned>(format_)},{"capacity",capacity_},{"started",started_},{"members",members}}.dump();
+ auto state=Json{{"v",1},{"t","state"},{"game",gameId_},{"seq",++stateSequence_},{"format",static_cast<unsigned>(format_)},{"capacity",capacity_},{"started",started_},{"members",members}};
+ if(isDuel(format_,capacity_))state["duelEdits"]=true;
+ auto data=state.dump();
  for(const auto& p:players_)if(!p.endpoint.empty())transport_.send(p.endpoint,data);
 }
 void Multiplayer::process(const PeerPacket& packet){
@@ -124,7 +156,7 @@ void Multiplayer::process(const PeerPacket& packet){
   if(hosting_&&(type=="cmd"||type=="ping"||type=="leave")){
    auto id=j.at("id").get<std::string>();auto it=std::find_if(players_.begin(),players_.end(),[&](const auto& p){return p.id==id&&p.endpoint==packet.endpoint;});if(it==players_.end())return;it->seen=now_;it->online=true;
    if(type=="leave"){if(!started_){it->id.clear();it->name="P"+std::to_string(it->seat);it->endpoint.clear();it->ack=0;it->online=false;}else it->online=false;++revision_;broadcast();return;}
-   if(type=="cmd"&&started_){Command command{};auto seq=number(j.at("seq"));if(seq<1)return;command.seq=static_cast<std::uint64_t>(seq);command.life=number(j.at("life"));if(!j.at("counters").is_array()||j.at("counters").size()!=counterCount)return;for(unsigned c=0;c<counterCount;++c)command.counters[c]=number(j.at("counters")[c]);if(command.seq>it->ack)apply(*it,command);reconcile();broadcast();}return;
+   if(type=="cmd"&&started_){Command command{};auto seq=number(j.at("seq"));if(seq<1)return;command.seq=static_cast<std::uint64_t>(seq);command.life=number(j.at("life"));if(j.contains("opponentLife"))command.opponentLife=number(j.at("opponentLife"));if(!j.at("counters").is_array()||j.at("counters").size()!=counterCount)return;for(unsigned c=0;c<counterCount;++c)command.counters[c]=number(j.at("counters")[c]);if(command.seq>it->ack)apply(*it,command);reconcile();broadcast();}return;
   }
   if(hosting_||packet.endpoint!=hostEndpoint_)return;
   if(type=="reject"){error_="Game is full";return;}
@@ -137,12 +169,13 @@ void Multiplayer::process(const PeerPacket& packet){
   if(std::none_of(members.begin(),members.end(),[&](const auto& p){return p.id==profile_.id();}))return;
   for(unsigned seat=1;seat<=static_cast<unsigned>(capacity);++seat)if(std::none_of(members.begin(),members.end(),[&](const auto& p){return p.seat==seat;}))members.push_back({"","P"+std::to_string(seat),"",seat,startingLife(static_cast<GameFormat>(format)),{},0,now_,false});
   std::sort(members.begin(),members.end(),[](const auto& a,const auto& b){return a.seat<b.seat;});
+  bool duelEdits=isDuel(static_cast<GameFormat>(format),static_cast<unsigned>(capacity))&&j.value("duelEdits",false);
   if(!connected_&&!game_.startNewGame(static_cast<unsigned>(capacity),static_cast<GameFormat>(format)))return;
-  bool changed=!connected_||!error_.empty()||format_!=static_cast<GameFormat>(format)||capacity_!=static_cast<unsigned>(capacity)||started_!=j.at("started").get<bool>()||players_.size()!=members.size();
+  bool changed=!connected_||!error_.empty()||format_!=static_cast<GameFormat>(format)||capacity_!=static_cast<unsigned>(capacity)||started_!=j.at("started").get<bool>()||players_.size()!=members.size()||duelEdits!=hostDuelEdits_;
   if(!changed)for(std::size_t i=0;i<members.size();++i){const auto& a=players_[i];const auto& b=members[i];
-   if(a.id!=b.id||a.name!=b.name||a.seat!=b.seat||a.life!=b.life||a.counters!=b.counters||a.online!=b.online){changed=true;break;}
+   if(a.id!=b.id||a.name!=b.name||a.seat!=b.seat||a.life!=b.life||a.counters!=b.counters||a.online!=b.online||(duelEdits&&a.ack!=b.ack)){changed=true;break;}
   }
-  connected_=true;rejoinNeeded_=false;format_=static_cast<GameFormat>(format);capacity_=static_cast<unsigned>(capacity);started_=j.at("started").get<bool>();players_=std::move(members);receivedState_=static_cast<std::uint64_t>(seq);hostSeen_=now_;error_.clear();reconcile();if(changed)++revision_;
+  connected_=true;rejoinNeeded_=false;hostDuelEdits_=duelEdits;format_=static_cast<GameFormat>(format);capacity_=static_cast<unsigned>(capacity);started_=j.at("started").get<bool>();players_=std::move(members);receivedState_=static_cast<std::uint64_t>(seq);hostSeen_=now_;error_.clear();reconcile();if(changed)++revision_;
  }catch(...){/* Ignore malformed or unrelated LAN traffic. */}
 }
 void Multiplayer::tick(std::uint64_t now){
@@ -169,7 +202,12 @@ void Multiplayer::tick(std::uint64_t now){
   const bool newCommand=!pending_.empty()&&pending_.front().seq!=lastCommandSent_;
   if((joining&&now-lastSend_>=300)||(!joining&&(newCommand||now-lastSend_>=(!pending_.empty()?300u:1000u)))){
    if(joining)transport_.send(hostEndpoint_,Json{{"v",1},{"t","join"},{"game",gameId_},{"id",profile_.id()},{"name",profile_.name()}}.dump());
-   else if(!pending_.empty()){const auto& command=pending_.front();transport_.send(hostEndpoint_,Json{{"v",1},{"t","cmd"},{"game",gameId_},{"id",profile_.id()},{"seq",command.seq},{"life",command.life},{"counters",command.counters}}.dump());lastCommandSent_=command.seq;}
+   else if(!pending_.empty()){
+    const auto& command=pending_.front();
+    auto message=Json{{"v",1},{"t","cmd"},{"game",gameId_},{"id",profile_.id()},{"seq",command.seq},{"life",command.life},{"counters",command.counters}};
+    if(command.opponentLife)message["opponentLife"]=command.opponentLife;
+    transport_.send(hostEndpoint_,message.dump());lastCommandSent_=command.seq;
+   }
    else transport_.send(hostEndpoint_,Json{{"v",1},{"t","ping"},{"game",gameId_},{"id",profile_.id()}}.dump());
    lastSend_=now;
   }

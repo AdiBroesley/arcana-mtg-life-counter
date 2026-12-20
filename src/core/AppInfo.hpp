@@ -3,7 +3,7 @@
 // ARCANA_FIRMWARE_* macros so its Update menu installs the combined image from
 // the launcher's own releases instead of replacing itself with ARCANA-only builds.
 #ifndef ARCANA_FIRMWARE_VERSION
-#define ARCANA_FIRMWARE_VERSION "0.17.4"
+#define ARCANA_FIRMWARE_VERSION "0.17.6"
 #endif
 #ifndef ARCANA_FIRMWARE_REPOSITORY
 #define ARCANA_FIRMWARE_REPOSITORY "michaelDengl/arcana-mtg-life-counter"

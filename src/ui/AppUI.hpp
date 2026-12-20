@@ -25,7 +25,7 @@ public:
  void redo() { handle(Redo,0); }
  void setFaceDesign(unsigned design);
  unsigned faceDesign()const{return faceDesign_;}
- FaceLayout faceLayoutGeometry()const{return redesignedFace(faceDesign_)?activeFaceLayout_:mtg::faceLayout(faceDesign_);}
+ FaceLayout faceLayoutGeometry()const{return redesignedFace(displayFaceDesign())?activeFaceLayout_:mtg::faceLayout(displayFaceDesign());}
  bool faceControlsFit()const;
  bool lifeOnlyIdle()const{return idleLifeView_;}
  bool animating()const{return transitionActive_||transitionPending_||(homeFace_&&homeFace_->animating());}
@@ -43,9 +43,6 @@ public:
  static constexpr std::uint32_t autosaveDelayMs=2000;
  // Starting multiplayer below this battery level asks for a second tap first.
  static constexpr unsigned lowBatteryRadioPercent=5;
- struct RenderTrial {unsigned phase;std::uint64_t micros;};
- // USB-only controlled comparison. Requires the single-player main life face.
- std::vector<RenderTrial> benchmarkUndoDrawing();
 private:
  void decorateFaceConcept();void refreshFaceConcept();
  void buildFaceLayout();void refreshFaceLayout();bool redesignedLifeHoldValid()const;
@@ -57,12 +54,11 @@ private:
  void buildIdleDial();void refreshIdleDial();
  bool idleLifeView_=false;unsigned displayDraft_=5;
  unsigned observedBrightness_=100;std::uint32_t brightnessChangedAt_=0;bool brightnessPending_=false;
- enum class View { Display, DimDelay, IdleBrightness, Connection, FaceSelect, ContactCode, About, Updates, WifiSetup, Startup, ArcanaMode, NameSetup, HostJoin, BrowseGames, NetworkLobby, FormatSelect, PlayerSetup, EndConfirm, Gear, Brightness, ResetConfirm, CoinResult, RollResult, CounterPicker, Home, Menu, Counter, Sources, Damage, Commanders, Casts, Profiles, Status, History, Rename, AddSource, Threshold };
- enum Action { OpenApps,ResumeGame,OpenDisplay,OpenDimDelay,OpenIdleBrightness,ToggleLifeOnly,ToggleWakeProtection,OpenConnection,ChooseConnection,OpenFaces,ChooseFace,FacePage,ContactLink, OpenAbout, OpenUpdates, CheckUpdate, InstallUpdate, SetupWifi, SingleArcana,MultiArcana,NameKey,NameChange,NameDelete,NameSpace,NameSymbols,NameConfirm,HostGame,FindGames,JoinGame,RefreshGames,NextGames,StartNetwork, ToggleRecipient, ChooseFormat, NoAction, OpenBrightness, ToolBack, SideStep, OpenPicker, ChooseShortcut, RecentUndo, OpenGear, AskReset, ResetYes, ResetNo, FlipCoin, RollD20, NewGame, ConfirmPlayers, SelectPlayer, CycleSource, CloseDial, RequestEnd, FinishGame, CancelEnd, Back, Menu, Minus, Plus, OpenCounter, OpenSources, OpenOwn, OpenProfiles, OpenStatus,
+ enum class View { Display, DimDelay, IdleBrightness, Connection, FaceSelect, ContactCode, About, Updates, WifiSetup, Startup, ArcanaMode, NameSetup, HostJoin, BrowseGames, NetworkLobby, FormatSelect, PlayerSetup, EndConfirm, Gear, Brightness, ResetConfirm, CoinResult, RollResult, CounterPicker, DuelPalette, Home, Menu, Counter, Sources, Damage, Commanders, Casts, Profiles, Status, History, Rename, AddSource, Threshold };
+ enum Action { OpenApps,ResumeGame,OpenDisplay,OpenDimDelay,OpenIdleBrightness,ToggleLifeOnly,ToggleWakeProtection,OpenConnection,ChooseConnection,OpenFaces,ChooseFace,FacePage,ContactLink, OpenAbout, OpenUpdates, CheckUpdate, InstallUpdate, SetupWifi, SingleArcana,MultiArcana,NameKey,NameChange,NameDelete,NameSpace,NameSymbols,NameConfirm,HostGame,FindGames,JoinGame,RefreshGames,NextGames,StartNetwork, ToggleRecipient, ChooseFormat, NoAction, OpenBrightness, ToolBack, SideStep, OpenPicker, ChooseShortcut, ChooseDuelColor, OpenGear, AskReset, ResetYes, ResetNo, FlipCoin, RollD20, NewGame, ConfirmPlayers, SelectPlayer, CycleSource, CloseDial, RequestEnd, FinishGame, CancelEnd, Back, Menu, Minus, Plus, OpenCounter, OpenSources, OpenOwn, OpenProfiles, OpenStatus,
   OpenHistory, Undo, Redo, Apply, Mode, NewSource, CreateSource, NewOwn, NewTurn, Rename,
   Append, Delete, SaveName, Limit, ToggleCounter, Source, Own, ToggleStatus, Day };
  struct Binding { AppUI* ui; Action action; std::uint32_t arg; double sectorStart=0,sectorSpan=0; };
- static void undoSectorHit(lv_event_t* event);
  static void toolSectorHit(lv_event_t* event);
  static void brightnessChanged(lv_event_t* event);
  static void clicked(lv_event_t* event);
@@ -77,6 +73,14 @@ private:
  void advanceTransition();
  void setContentOpacity(lv_opa_t opacity);
  void buildDial();
+ void buildDuelDial();
+ void buildDuelPalette();
+ void refreshDuelDial();
+ void adjustDuelLife(std::int64_t delta);
+ static void duelTouch(lv_event_t* event);
+ bool duelDial()const{return isDuel(game_.state().format,game_.state().playerCount);}
+ bool canChooseFace()const{return game_.state().format==GameFormat::Commander;}
+ unsigned displayFaceDesign()const{return canChooseFace()?faceDesign_:0;}
  void buildTools();
  void buildMultiplayer();
  void refreshMultiplayer();
@@ -89,12 +93,11 @@ private:
  void counterShortcuts();
  void refreshDial();
  void refreshBattery();
- void curvedUndoText(const std::string& value);
- void setRecentUndoAvailable(bool available);
  void buildLifecycle();
  void buildInformation();
  void refreshInformation();
  void beginFormatSelection(View returnTo);
+ void startSelectedFormat();
  void refreshLifecycle();
  void playerTabs();
  void refreshTabs();
@@ -102,7 +105,7 @@ private:
  void dialFrame();
  void refresh();
  void header(const std::string& title,const std::string& subtitle="");
- void historyButtons();
+ void redoButton();
  lv_obj_t* list();
  void row(lv_obj_t* parent,int index,const std::string& title,const std::string& detail,Action action,std::uint32_t arg=0,unsigned color=0xb798ff);
  lv_obj_t* button(lv_obj_t* parent,const std::string& value,int x,int y,int w,int h,Action action,std::uint32_t arg=0,unsigned color=0x1d1c30);
@@ -135,9 +138,13 @@ private:
  std::size_t ownIndex_=0;
  std::int64_t pending_=1;
  unsigned owner_=2, character_=0, selectedPlayer_=1, draftPlayers_=4;
+ unsigned duelPlayer_=1;
+ Touch duelPress_;
+ std::uint32_t duelPressedAt_=0;
+ int duelTouchY_=0;
+ bool duelTouchActive_=false,duelHoldEligible_=false;
+ std::array<lv_obj_t*,2> duelScores_{},duelNames_{};
  std::array<lv_obj_t*,12> tabValues_{};
- std::string undoCurvedText_;
- bool freezeUndoCaption_=false;
  bool subtractLife_=true, rebuild_=true, refreshDirty_=true, lastUpdateWork_=false;
  bool transitionPending_=false,transitionActive_=false;
  IStorage* matchStorage_=nullptr;std::string resumeData_;
@@ -165,8 +172,7 @@ private:
  std::deque<std::array<lv_point_precise_t,2>> tabEdgePoints_;
  int batteryState_=-2;
  lv_obj_t* battery_=nullptr;
- lv_obj_t* undoArc_=nullptr;
  lv_obj_t* brightnessSlider_=nullptr;
- lv_obj_t *recipientLabel_=nullptr,*lifeMarker_=nullptr,*lifeRight_=nullptr,*value_=nullptr,*detail_=nullptr,*hint_=nullptr,*aux_=nullptr,*status_=nullptr,*poison_=nullptr,*damage_=nullptr,*scroll_=nullptr,*apply_=nullptr,*mode_=nullptr,*undo_=nullptr,*redo_=nullptr;
+ lv_obj_t *recipientLabel_=nullptr,*lifeMarker_=nullptr,*lifeRight_=nullptr,*value_=nullptr,*detail_=nullptr,*hint_=nullptr,*aux_=nullptr,*status_=nullptr,*poison_=nullptr,*damage_=nullptr,*scroll_=nullptr,*apply_=nullptr,*mode_=nullptr,*redo_=nullptr;
 };
 }

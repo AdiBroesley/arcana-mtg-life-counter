@@ -78,8 +78,39 @@ void radioTests(){
  b.ready=true;guest.tick(9000);check(!guest.attached()&&!guest.connected(),"cancelled network join cannot admit a stale reply");
  host.leave();check(a.stopped,"leaving powers off host radio");
 }
+void duelTests(){
+ Bus bus;Wire a(bus,"duel-host"),b(bus,"duel-guest");
+ DeviceProfile pa,pb;pa.setName("ALICE");pb.setName("BOB");GameState ga,gb;
+ Multiplayer host(ga,pa,a),guest(gb,pb,b);
+ check(host.host(GameFormat::Brawl,2)&&host.start(),"duel host starts with one device");
+ check(host.adjustDuelOpponent(-2),"duel host can edit an open seat");
+ guest.discover();host.tick(10);guest.tick(10);check(guest.join(0),"duel can be joined late");
+ host.tick(20);guest.tick(20);
+ check(guest.canEditDuelOpponent()&&gb.life(1)==23,"duel guest inherits the life tracked for their seat");
+ check(host.adjustDuelOpponent(-3),"duel host can edit the joined opponent");
+ guest.tick(21);check(gb.life(1)==20,"host opponent edit synchronizes to the guest's own life");
+ bus.dropCommands=true;
+ check(guest.adjustDuelOpponent(-4),"duel guest can edit the host's life");guest.tick(22);
+ gb.adjustLife(-1);guest.tick(23);
+ check(guest.adjustDuelOpponent(2)&&guest.opponents()[0].life==23,"duel guest sees optimistic total while edits are pending");
+ ga.adjustLife(-1);host.tick(24);guest.tick(24);
+ check(guest.opponents()[0].life==22,"pending duel edits combine with host edits");
+ bus.dropCommands=false;bus.duplicate=true;
+ guest.tick(322);host.tick(322);guest.tick(322);
+ guest.tick(323);host.tick(323);guest.tick(323);
+ check(ga.life(1)==22&&guest.opponents()[0].life==22&&gb.life(1)==19&&host.opponents()[0].life==19,"retried and combined edits apply exactly once to each duel score");
+ host.leave();guest.leave();bus.duplicate=false;
+
+ check(host.host(GameFormat::Commander,2)&&host.start(),"two-person Commander still starts as Commander");
+ guest.discover();host.tick(400);guest.tick(400);check(guest.join(0),"Commander join after duel");host.tick(401);guest.tick(401);
+ check(!host.adjustDuelOpponent(-1)&&!guest.adjustDuelOpponent(-1),"Commander does not permit editing a joined opponent");
+ gb.adjustLife(-1);guest.tick(402);
+ auto injected=nlohmann::json::parse(bus.lastCommand);a.receive();injected["opponentLife"]=-10;
+ b.send("duel-host",injected.dump());host.tick(402);guest.tick(402);
+ check(ga.life(1)==40&&host.opponents()[0].life==40,"Commander host rejects packets containing duel opponent edits");
+}
 int main(int argc,char** argv){
- powerNetworkTests();radioTests();
+ powerNetworkTests();radioTests();duelTests();
  if(argc>1&&(std::string(argv[1])=="--lan-host"||std::string(argv[1])=="--lan-client")){
   bool server=std::string(argv[1])=="--lan-host";LanTransport transport(42690);check(transport.error().empty(),"process LAN socket initialization");DeviceProfile profile;profile.setName(server?"NETTESTHOST":"NETTESTJOIN");GameState game;Multiplayer session(game,profile,transport);if(server){check(session.host(GameFormat::Classic,2),"process host lobby");check(session.start(),"process host starts before client arrives");game.adjustLife(-3);}else session.discover();bool changed=false,wasStarted=false;
   auto beginning=std::chrono::steady_clock::now();

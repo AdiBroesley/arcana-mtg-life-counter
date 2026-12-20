@@ -55,28 +55,20 @@ void runArcana(DevicePlatform& platform,const ArcanaOptions& options) {
  Multiplayer multiplayer(game,profile,transport);
  FirmwareUpdate updates(wifi,game);
  NetworkProbe networkProbe(wifi,game,multiplayer);
- struct Diagnostics {Board& board;NetworkProbe& network;RuntimePower& power;FirmwareUpdate& updates;BluetoothTransport& bluetooth;RadioTransport& radio;AppUI* ui=nullptr;};Diagnostics diagnostics{board,networkProbe,power,updates,bluetooth,transport};
+ struct Diagnostics {Board& board;NetworkProbe& network;RuntimePower& power;FirmwareUpdate& updates;BluetoothTransport& bluetooth;RadioTransport& radio;};Diagnostics diagnostics{board,networkProbe,power,updates,bluetooth,transport};
  profiler.diagnostics([](void* context,char command){auto& d=*static_cast<Diagnostics*>(context);
   if(command=='o'){d.updates.diagnose();return;}
   if(command=='z'){d.bluetooth.diagnose();return;}
   if(command=='e'){d.power.diagnose();return;}
   if(command=='i'){d.board.diagnoseBatteryHardware();return;}
-  if(command=='b'){
-   if(!d.ui||d.network.active()){printf("RENDER_BENCH BUSY\n");return;}
-   printf("RENDER_BENCH START phases=live,frozen,live samples=24\n");fflush(stdout);
-   auto trials=d.ui->benchmarkUndoDrawing();d.board.discardPendingInput();
-   if(trials.empty()){printf("RENDER_BENCH BUSY open Single ARCANA main life face\n");return;}
-   for(unsigned phase=0;phase<3;++phase){TimingStats stats;for(const auto& trial:trials)if(trial.phase==phase)stats.add(trial.micros);
-    printf("RENDER_BENCH phase=%u caption=%s n=%lu avg=%llu p50=%lu p95=%lu max=%lu units=us\n",phase,phase==1?"frozen":"live",static_cast<unsigned long>(stats.count()),static_cast<unsigned long long>(stats.mean()),static_cast<unsigned long>(stats.percentile(50)),static_cast<unsigned long>(stats.percentile(95)),static_cast<unsigned long>(stats.maximum()));}
-   printf("RENDER_BENCH END restored=1\n");fflush(stdout);
-  }else if(command>='A'&&command<='Z'){if(d.radio.radio()==PeerRadio::Wifi)d.network.command(command);else printf("NETWORK_PROBE select Wi-Fi first; z prints BLE status\n");}else d.board.diagnoseRing(command);},&diagnostics);
+  if(command=='b'){printf("RENDER_BENCH BUSY Undo caption removed\n");return;}
+  if(command>='A'&&command<='Z'){if(d.radio.radio()==PeerRadio::Wifi)d.network.command(command);else printf("NETWORK_PROBE select Wi-Fi first; z prints BLE status\n");}else d.board.diagnoseRing(command);},&diagnostics);
  auto* screen=lv_screen_active();lv_obj_set_style_pad_all(screen,0,0);lv_obj_set_style_border_width(screen,0,0);
  lv_obj_set_style_text_font(screen,&lv_font_montserrat_14,0);lv_obj_remove_flag(screen,LV_OBJ_FLAG_SCROLLABLE);
  AppUI ui(game,board,screen,random,&profile,&multiplayer,&updates);
  if(options.exitToLauncher)ui.setExitHandler(options.exitToLauncher);
  if(options.homeFace)ui.setHomeFace(options.homeFace);
  if(options.title)ui.setTitle(options.title,options.subtitle?options.subtitle:"");
- diagnostics.ui=&ui;
  // Autosave the single-player match so a reset or brownout can resume it.
  FlashStorage matchStorage(options.matchFile);
  if(mounted==ESP_OK)ui.setMatchStorage(&matchStorage);

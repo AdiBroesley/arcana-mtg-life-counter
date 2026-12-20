@@ -40,16 +40,12 @@ lv_obj_t* AppUI::button(lv_obj_t* parent,const std::string& value,int x,int y,in
 }
 void AppUI::header(const std::string& title,const std::string& subtitle) {
  button(screen_,LV_SYMBOL_LEFT,67,47,36,36,Back);
- label(screen_,title,108,54,(view_==View::Damage || view_==View::Casts)?138:152,&lv_font_montserrat_14,violet);
- if(view_==View::Damage || view_==View::Casts)
-  undo_=button(screen_,"Undo",250,49,50,32,Undo);
+ label(screen_,title,108,54,152,&lv_font_montserrat_14,violet);
  if(!subtitle.empty()) label(screen_,subtitle,62,85,236,&lv_font_montserrat_14,muted);
 }
-void AppUI::historyButtons() {
- auto* undo=undo_=button(screen_,"Undo",77,283,98,34,Undo);
- auto* redo=redo_=button(screen_,"Redo",185,283,98,34,Redo);
- if(!game_.canUndo()) lv_obj_add_state(undo,LV_STATE_DISABLED);
- if(!game_.canRedo()) lv_obj_add_state(redo,LV_STATE_DISABLED);
+void AppUI::redoButton() {
+ redo_=button(screen_,"Redo",131,283,98,34,Redo);
+ if(!game_.canRedo())lv_obj_add_state(redo_,LV_STATE_DISABLED);
 }
 lv_obj_t* AppUI::list() {
  auto* obj=box(screen_,58,109,244,163,background);
@@ -69,7 +65,7 @@ lv_obj_t* AppUI::bigValue(int y) {
 void AppUI::stepButtons(int y) {
  button(screen_,"-",74,y,70,42,Minus);button(screen_,"+",216,y,70,42,Plus);
 }
-void AppUI::navigate(View view) {if((view_==View::DimDelay||view_==View::IdleBrightness)&&view!=view_)saveDisplayDraft();if(view_==View::Brightness&&view!=View::Brightness)saveBrightness();transitionPending_=true;lifeHoldActive_=false;lifeHoldCancelled_=true;view_=view;notice_.clear();rebuild_=true;}
+void AppUI::navigate(View view) {if((view_==View::DimDelay||view_==View::IdleBrightness)&&view!=view_)saveDisplayDraft();if(view_==View::Brightness&&view!=View::Brightness)saveBrightness();transitionPending_=true;lifeHoldActive_=false;lifeHoldCancelled_=true;duelTouchActive_=false;view_=view;notice_.clear();rebuild_=true;}
 void AppUI::beginArcanaSelection(View returnTo){arcanaReturn_=returnTo;hostPending_=false;lowBatteryWarned_=false;navigate(View::ArcanaMode);}
 std::vector<HomeOpponent> AppUI::opponents()const{
  std::vector<HomeOpponent> result;
@@ -107,8 +103,17 @@ void AppUI::autosaveMatch(){
  else if(savedActive_&&resumeData_.empty()){if(matchStorage_->save("",error))savedActive_=false;}
 }
 void AppUI::beginFormatSelection(View returnTo) {formatReturn_=returnTo;draftFormat_=game_.state().format;draftPlayers_=draftFormat_==GameFormat::Commander||draftFormat_==GameFormat::TwoHeadedGiant?4:2;navigate(View::FormatSelect);}
+void AppUI::startSelectedFormat() {
+ if(hostPending_){
+  if(multiplayer_&&multiplayer_->host(draftFormat_,draftPlayers_)){hostPending_=false;navigate(View::NetworkLobby);}
+  else notice_=multiplayer_?multiplayer_->error():"Network unavailable";
+  return;
+ }
+ if(multiplayer_&&multiplayer_->attached())multiplayer_->leave();
+ if(game_.startNewGame(draftPlayers_,draftFormat_)){subtractLife_=true;duelPlayer_=1;selectPlayer(1);}
+}
 void AppUI::requestNewGame() {if(game_.state().active){formatReturn_=View::Home;navigate(View::ResetConfirm);}else beginArcanaSelection(View::Startup);}
-void AppUI::goHome() {selectedPlayer_=1;navigate(game_.state().active?View::Home:View::Startup);}
+void AppUI::goHome() {selectedPlayer_=duelPlayer_=1;navigate(game_.state().active?View::Home:View::Startup);}
 void AppUI::selectPlayer(unsigned player) {
  if(player<1 || player>(networkFace()?multiplayer_->opponents().size()+1:game_.state().playerCount))return;
  selectedPlayer_=player;
@@ -130,7 +135,7 @@ void AppUI::handle(Action action,std::uint32_t arg) {
   case ToggleLifeOnly:{auto value=profile_->displaySettings();value.lifeOnly=!value.lifeOnly;applyDisplaySettings(value);rebuild_=true;break;}
   case ToggleWakeProtection:{auto value=profile_->displaySettings();value.wakeProtection=!value.wakeProtection;applyDisplaySettings(value);rebuild_=true;break;}
 
-  case OpenFaces:facePage_=faceDesign_/4;navigate(View::FaceSelect);break;
+  case OpenFaces:if(canChooseFace()){facePage_=faceDesign_/4;navigate(View::FaceSelect);}break;
   case FacePage:facePage_=arg;navigate(View::FaceSelect);break;
   case ChooseFace:if(profile_->setFaceDesign(arg))setFaceDesign(arg);else {notice_=profile_->error();rebuild_=true;}break;
   case ContactLink:contactLink_=arg;navigate(View::ContactCode);break;
@@ -168,9 +173,12 @@ void AppUI::handle(Action action,std::uint32_t arg) {
   }
   case OpenPicker:pickerSide_=arg;navigate(View::CounterPicker);break;
   case ChooseShortcut:game_.setShortcut(pickerSide_,static_cast<Counter>(arg));goHome();break;
-  case RecentUndo:game_.undoRecent(lv_tick_get());break;
+  case ChooseDuelColor:
+   if(profile_->setDuelColor(duelPlayer_-1,arg))navigate(View::Home);
+   else {notice_=profile_->error();rebuild_=true;}
+   break;
   case OpenBrightness:navigate(View::Brightness);break;
-  case ToolBack:if(view_==View::Brightness||view_==View::DimDelay||view_==View::IdleBrightness){navigate(View::Display);break;}if(view_==View::Connection){navigate(View::HostJoin);break;}if(view_==View::ContactCode){navigate(View::About);break;}if(view_==View::About){navigate(View::Startup);break;}if(view_==View::Updates||view_==View::WifiSetup){if(updates_)updates_->cancel();navigate(view_==View::WifiSetup?View::Updates:informationReturn_);break;}if(view_==View::ArcanaMode){navigate(arcanaReturn_);break;}if(view_==View::NameSetup){navigate(View::ArcanaMode);break;}if(view_==View::HostJoin){nameDraft_=profile_->name();navigate(View::NameSetup);break;}if(view_==View::BrowseGames){if(multiplayer_)multiplayer_->leave();navigate(View::HostJoin);break;}if(view_==View::NetworkLobby){if(multiplayer_)multiplayer_->leave();game_.endGame();navigate(View::HostJoin);break;}if(view_==View::FormatSelect){navigate(formatReturn_);break;}if(view_==View::PlayerSetup){navigate(View::FormatSelect);break;}if(view_==View::Gear||view_==View::CounterPicker)goHome();else if(view_==View::EndConfirm)navigate(endReturn_);else navigate(View::Gear);break;
+  case ToolBack:if(view_==View::Brightness||view_==View::DimDelay||view_==View::IdleBrightness){navigate(View::Display);break;}if(view_==View::Connection){navigate(View::HostJoin);break;}if(view_==View::ContactCode){navigate(View::About);break;}if(view_==View::About){navigate(View::Startup);break;}if(view_==View::Updates||view_==View::WifiSetup){if(updates_)updates_->cancel();navigate(view_==View::WifiSetup?View::Updates:informationReturn_);break;}if(view_==View::ArcanaMode){navigate(arcanaReturn_);break;}if(view_==View::NameSetup){navigate(View::ArcanaMode);break;}if(view_==View::HostJoin){nameDraft_=profile_->name();navigate(View::NameSetup);break;}if(view_==View::BrowseGames){if(multiplayer_)multiplayer_->leave();navigate(View::HostJoin);break;}if(view_==View::NetworkLobby){if(multiplayer_)multiplayer_->leave();game_.endGame();navigate(View::HostJoin);break;}if(view_==View::FormatSelect){navigate(formatReturn_);break;}if(view_==View::PlayerSetup){navigate(View::FormatSelect);break;}if(view_==View::Gear&&duelDial()){navigate(View::Home);break;}if(view_==View::Gear||view_==View::CounterPicker)goHome();else if(view_==View::EndConfirm)navigate(endReturn_);else navigate(View::Gear);break;
   case OpenGear:navigate(View::Gear);break;
   case AskReset:formatReturn_=View::Gear;navigate(View::ResetConfirm);break;
   case ResetYes:beginArcanaSelection(formatReturn_);break;
@@ -178,8 +186,14 @@ void AppUI::handle(Action action,std::uint32_t arg) {
   case FlipCoin:coinHeads_=flipCoin(random_);navigate(View::CoinResult);break;
   case RollD20:starterRoll_=rollStarter(game_.state().format==GameFormat::TwoHeadedGiant?game_.state().playerCount/2:game_.state().playerCount,random_);navigate(View::RollResult);break;
   case NewGame:if(updates_)updates_->cancel();beginArcanaSelection(View::Startup);break;
-  case ChooseFormat:if(arg<static_cast<unsigned>(GameFormat::Count)){draftFormat_=static_cast<GameFormat>(arg);draftPlayers_=draftFormat_==GameFormat::Commander||draftFormat_==GameFormat::TwoHeadedGiant?4:2;navigate(View::PlayerSetup);}break;
-  case ConfirmPlayers:if(hostPending_){if(multiplayer_&&multiplayer_->host(draftFormat_,draftPlayers_)){hostPending_=false;navigate(View::NetworkLobby);}else notice_=multiplayer_?multiplayer_->error():"Network unavailable";}else {if(multiplayer_&&multiplayer_->attached())multiplayer_->leave();if(game_.startNewGame(draftPlayers_,draftFormat_)){subtractLife_=true;selectPlayer(1);}}break;
+  case ChooseFormat:
+   if(arg<static_cast<unsigned>(GameFormat::Count)){
+    draftFormat_=static_cast<GameFormat>(arg);notice_.clear();
+    if(isDuel(draftFormat_,2)){draftPlayers_=2;startSelectedFormat();}
+    else {draftPlayers_=4;navigate(View::PlayerSetup);}
+   }
+   break;
+  case ConfirmPlayers:startSelectedFormat();break;
   case SelectPlayer:selectPlayer(arg);break;
   case CloseDial:if(view_==View::CoinResult||view_==View::RollResult)navigate(View::Gear);else selectPlayer(1);break;
   case ToggleRecipient: {
@@ -221,7 +235,7 @@ void AppUI::handle(Action action,std::uint32_t arg) {
   case Own:ownIndex_=arg;navigate(View::Casts);break;
   case Mode:subtractLife_=!subtractLife_;break;
   case Apply:
-   notice_=game_.applyCommanderDamage(sourceId_,pending_,subtractLife_)?"Recorded / Undo in History":"Amount out of range";
+   notice_=game_.applyCommanderDamage(sourceId_,pending_,subtractLife_)?"Recorded":"Amount out of range";
    pending_=1;break;
   case NewSource:owner_=game_.state().format==GameFormat::TwoHeadedGiant?3:std::min(2u,game_.state().playerCount);navigate(View::AddSource);break;
   case CreateSource:game_.addSource(owner_);navigate(View::Sources);break;
@@ -254,8 +268,9 @@ void AppUI::adjust(std::int64_t delta) {
   case View::DimDelay:case View::IdleBrightness:displayDraft_=static_cast<unsigned>(std::clamp<std::int64_t>(static_cast<std::int64_t>(displayDraft_)+std::clamp<std::int64_t>(delta,-300,300),0,view_==View::DimDelay?300:100));break;
   case View::Brightness:hardware_.setBrightness(static_cast<unsigned>(std::clamp<std::int64_t>(hardware_.brightness()+std::clamp<std::int64_t>(delta,-100,100),0,100)));break;
   case View::ContactCode:case View::About:case View::Updates:case View::WifiSetup:case View::Startup:case View::ArcanaMode:case View::NameSetup:case View::Connection:case View::HostJoin:case View::BrowseGames:case View::NetworkLobby:case View::FormatSelect:case View::EndConfirm:break;
-  case View::PlayerSetup:if(draftFormat_==GameFormat::TwoHeadedGiant)draftPlayers_=2*static_cast<unsigned>(std::clamp<std::int64_t>(draftPlayers_/2+std::clamp<std::int64_t>(delta,-6,6),2,6));else if(draftFormat_==GameFormat::Commander||draftFormat_==GameFormat::Classic)draftPlayers_=static_cast<unsigned>(std::clamp<std::int64_t>(draftPlayers_+std::clamp<std::int64_t>(delta,-6,6),2,6));break;
+  case View::PlayerSetup:if(draftFormat_==GameFormat::TwoHeadedGiant)draftPlayers_=2*static_cast<unsigned>(std::clamp<std::int64_t>(draftPlayers_/2+std::clamp<std::int64_t>(delta,-6,6),2,6));else draftPlayers_=static_cast<unsigned>(std::clamp<std::int64_t>(draftPlayers_+std::clamp<std::int64_t>(delta,-6,6),2,6));break;
   case View::Home:
+   if(duelDial()&&!homeFace_){adjustDuelLife(delta);return;}
    if(selectedPlayer_==1){if(homeFace_&&homeFace_->rotate(*this,delta))break;ok=game_.adjustLife(delta);}
    else if(networkFace()){auto peers=multiplayer_->opponents();if(selectedPlayer_-2<peers.size()&&peers[selectedPlayer_-2].id.empty())ok=multiplayer_->adjustOpenSeat(peers[selectedPlayer_-2].seat,delta);break;}
    else if(!usesCommanderDamage(game_.state().format))ok=game_.adjustPlayerLife(selectedPlayer_,delta);
@@ -278,6 +293,13 @@ void AppUI::adjust(std::int64_t delta) {
  }
  notice_=ok?"":"Limit reached";
 }
+void AppUI::adjustDuelLife(std::int64_t delta) {
+ if(networkFace()&&duelPlayer_==2){
+  if(!multiplayer_->canEditDuelOpponent())notice_="Update host to edit this side";
+  else notice_=multiplayer_->adjustDuelOpponent(delta)?"":"Limit reached";
+ }else notice_=game_.adjustPlayerLife(duelPlayer_,delta)?"":"Limit reached";
+ refreshDirty_=true;
+}
 void AppUI::build() {
  transitionActive_=false;
  lv_obj_clean(screen_);bindings_.clear();tabEdgePoints_.clear();
@@ -285,13 +307,14 @@ void AppUI::build() {
  updateButton_=newGameButton_=nullptr;
  setupQr_=nullptr;setupQrPayload_.clear();
  layoutLifeTargets_.fill(nullptr);layoutControls_.clear();
- undoCurvedText_.clear();undoArc_=nullptr;battery_=nullptr;brightnessSlider_=nullptr;batteryState_=-2;
- recipientLabel_=nullptr;lifeMarker_=lifeRight_=value_=detail_=hint_=aux_=status_=poison_=damage_=scroll_=apply_=mode_=undo_=redo_=nullptr;
+ duelTouchActive_=false;duelScores_.fill(nullptr);duelNames_.fill(nullptr);
+ battery_=nullptr;brightnessSlider_=nullptr;batteryState_=-2;
+ recipientLabel_=nullptr;lifeMarker_=lifeRight_=value_=detail_=hint_=aux_=status_=poison_=damage_=scroll_=apply_=mode_=redo_=nullptr;
  tabValues_.fill(nullptr);
  lv_obj_set_style_bg_color(screen_,lv_color_hex(background),0);lv_obj_set_style_bg_opa(screen_,255,0);
  lv_obj_set_style_radius(screen_,LV_RADIUS_CIRCLE,0);
  // Main-face artwork already fits inside its outer 348px ring. A second
- // whole-screen rounded mask adds ARGB layers to every number/Undo refresh.
+ // whole-screen rounded mask adds ARGB layers to every life update.
  // Keep the mask on menus that have content extending beyond the round face.
  lv_obj_set_style_clip_corner(screen_,view_!=View::Home||selectedPlayer_!=1,0);
  lv_obj_set_style_border_width(screen_,0,0);lv_obj_set_style_pad_all(screen_,0,0);
@@ -305,6 +328,7 @@ void AppUI::build() {
   case View::Display:case View::DimDelay:case View::IdleBrightness:case View::FaceSelect:case View::EndConfirm:case View::Brightness:case View::Gear:case View::ResetConfirm:case View::CoinResult:case View::RollResult:buildTools();break;
   case View::Home:buildDial();break;
   case View::CounterPicker:buildPicker();break;
+  case View::DuelPalette:buildDuelPalette();break;
   case View::Menu: {
    header("TRACKERS","Tap to edit / turn to scroll");auto* rows=list();int n=0;
    row(rows,n++,"POISON",std::to_string(p.counters[0])+" / "+std::to_string(state.poisonLimit),OpenCounter,0,red);
@@ -314,9 +338,9 @@ void AppUI::build() {
     row(rows,n++,i==5?p.customName:counterName(static_cast<Counter>(i)),std::to_string(p.counters[i]),OpenCounter,i,counterColor(static_cast<Counter>(i)));
    row(rows,n++,"DECK TRACKERS","Choose optional counters",OpenProfiles);
    row(rows,n++,"TABLE STATUS","Monarch / initiative / day",OpenStatus,0,gold);
-   row(rows,n++,"HISTORY",std::to_string(game_.historyCursor())+" actions / undo & redo",OpenHistory);
+   row(rows,n++,"HISTORY",std::to_string(game_.historyCursor())+" recorded actions",OpenHistory);
    row(rows,n++,"END GAME","Finish the current match",RequestEnd,0,red);
-   historyButtons();break;
+   redoButton();break;
   }
   case View::Counter: {
    playerTabs();
@@ -326,7 +350,6 @@ void AppUI::build() {
    cutButton(modal,"-",22,223,140,39,Minus);cutButton(modal,"+",198,223,140,39,Plus);
    if(counter_==Counter::Spells)button(screen_,"New turn / reset",105,267,150,25,NewTurn);
    else if(counter_==Counter::Custom)button(screen_,"Rename",116,267,128,25,Rename);
-   else undo_=button(screen_,"Undo",116,267,128,25,Undo);
    button(screen_,"Close",118,300,124,29,CloseDial);break;
   }
   case View::Sources: {
@@ -362,7 +385,7 @@ void AppUI::build() {
    header("DECK TRACKERS","Hide without clearing values");auto* rows=list();int n=0;
    for(unsigned i=1;i<static_cast<unsigned>(Counter::Treasure);++i) row(rows,n++,counterName(static_cast<Counter>(i)),p.enabled[i]?"ENABLED / tap to hide":"OFF / tap to enable",ToggleCounter,i,p.enabled[i]?teal:muted);
    row(rows,n++,"POISON THRESHOLD",std::to_string(state.poisonLimit)+" / tap to customize",Limit,0,red);
-   historyButtons();break;
+   redoButton();break;
   }
   case View::Status: {
    header("TABLE STATUS","Your badges / table day & night");auto* rows=list();
@@ -370,7 +393,7 @@ void AppUI::build() {
    row(rows,1,"INITIATIVE",p.initiative?"I HAVE THE INITIATIVE":"Not me",ToggleStatus,1,teal);
    row(rows,2,"CITY'S BLESSING",p.cityBlessing?"YES / correction toggles off":"Not yet",ToggleStatus,2,violet);
    row(rows,3,"DAY / NIGHT",dayName(state.dayNight),Day);
-   historyButtons();break;
+   redoButton();break;
   }
   case View::History: {
    header("ACTION HISTORY","64 most recent actions");auto* rows=list();int n=0;
@@ -379,7 +402,7 @@ void AppUI::build() {
     lv_obj_remove_flag(lv_obj_get_child(rows,n-1),LV_OBJ_FLAG_CLICKABLE);
    }
    if(game_.history().empty())label(rows,"No actions yet",20,20,196,&lv_font_montserrat_14,muted);
-   historyButtons();break;
+   redoButton();break;
   }
   case View::AddSource:
    header("ADD COMMANDER","Select the commander's owner");
@@ -387,7 +410,7 @@ void AppUI::build() {
    label(screen_,"Select owner's player number",55,181,250,&lv_font_montserrat_14,muted);
    button(screen_,"Add source",96,276,168,39,CreateSource,0,0x584226);break;
   case View::Threshold:
-   header("POISON LIMIT","Default 10 / adjust for variants");value_=bigValue();stepButtons(214);historyButtons();break;
+   header("POISON LIMIT","Default 10 / adjust for variants");value_=bigValue();stepButtons(214);redoButton();break;
   case View::Rename:
    header("EDIT NAME","Turn knob to choose a character");
    detail_=label(screen_,"",60,104,240,&lv_font_montserrat_14,teal);
@@ -401,7 +424,6 @@ void AppUI::build() {
 }
 void AppUI::refresh() {
  if(view_==View::Counter)refreshTabs();
- if(undo_ && !(view_==View::Home && selectedPlayer_==1)) {if(game_.canUndo())lv_obj_remove_state(undo_,LV_STATE_DISABLED);else lv_obj_add_state(undo_,LV_STATE_DISABLED);}
  if(redo_) {if(game_.canRedo())lv_obj_remove_state(redo_,LV_STATE_DISABLED);else lv_obj_add_state(redo_,LV_STATE_DISABLED);}
  const auto& p=game_.player();const auto& state=game_.state();
  switch(view_) {
@@ -499,7 +521,7 @@ void AppUI::update() {
  bool wantIdle=!homeFace_&&profile_->displaySettings().lifeOnly&&hardware_.idle()&&game_.state().active&&view_==View::Home&&selectedPlayer_==1;
  if(wantIdle!=idleLifeView_&&(wantIdle||(!hardware_.touch().pressed&&!lifeHoldActive_))){idleLifeView_=wantIdle;transitionPending_=false;transitionActive_=false;rebuild_=true;}
  if(customHome())homeFace_->tick(*this,lv_tick_get());
- if(view_==View::Home&&!idleLifeView_&&!customHome()){refreshBattery();if(selectedPlayer_==1){auto undo=game_.recentUndoLabel(lv_tick_get());if((undo.empty()?"Undo":undo)!=undoCurvedText_||(undo_&&undo.empty()&&!hardware_.touch().pressed&&!lv_obj_has_state(undo_,LV_STATE_DISABLED)))refreshDirty_=true;}}
+ if(view_==View::Home&&!idleLifeView_&&!customHome())refreshBattery();
  autosaveMatch();
  if(rebuild_){build();refreshDirty_=true;lastUpdateWork_=true;}
  if(refreshDirty_){refresh();refreshDirty_=false;lastUpdateWork_=true;}
