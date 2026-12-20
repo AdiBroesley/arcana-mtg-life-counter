@@ -18,6 +18,20 @@ This ESP-IDF build uses the existing ARCANA game engine and LVGL 9.2.2 interface
 
 The first hardware installation requires a complete, verified factory flash backup. Build success alone does not establish that display orientation, touch or rotation work on a physical unit.
 
+## Dual boot with Life Tiles (this fork)
+
+This fork also runs next to [Life Tiles](https://github.com/AdiBroesley/LifeTiles) on one knob.
+Life Tiles is the factory app and owns the partition table; ARCANA runs from the two OTA
+slots. The knob always boots into Life Tiles' start screen, which offers both apps.
+`DualBoot.cpp` makes ARCANA a one-boot app there: at start it records its slot and sets
+the next boot back to the start screen. ARCANA's menus are unchanged. With ARCANA's own
+partition table (no factory app) it does nothing.
+
+- Updates come from this fork's releases (`ARCANA_FIRMWARE_REPOSITORY` in
+  `firmware/main/CMakeLists.txt`): an upstream image would not return to the start screen.
+- On a dual-boot knob do not use `idf.py flash` from this repository: it writes ARCANA's
+  own partition table. Install with Life Tiles' `tools\install-dualboot.ps1`.
+
 ## Watch faces and brightness (v0.16.3)
 
 The firmware now compiles the same twelve watch-face renderers as the desktop. **Gear > Watch Face** browses three radial pages; selection changes only local presentation and is saved independently of gameplay. **Gear > Brightness** saves after 750 ms without another adjustment, or on leaving the screen. Device-profile storage retains its existing address and alternating checksum slots. Legacy profiles preserve their identity and existing hardware brightness default. Saved 0% brightness can be recovered with a clockwise gesture, restoring 10% without editing life.
